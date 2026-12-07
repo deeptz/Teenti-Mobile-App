@@ -188,7 +188,7 @@ class _SalesScreenState extends State<SalesScreen> {
       onRefresh: () => _load(),
       child: ListView.separated(
         itemCount: _items.length + (_next != null ? 1 : 0),
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
           if (i == _items.length) {
             return Padding(

@@ -47,8 +47,8 @@ class _SplashScreenState extends State<SplashScreen>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 400),
-        pageBuilder: (_, __, ___) => widget.next,
-        transitionsBuilder: (_, animation, __, child) =>
+        pageBuilder: (context, animation, secondaryAnimation) => widget.next,
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
     );

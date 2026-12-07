@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/api_client.dart';
@@ -260,7 +259,7 @@ class AppState extends ChangeNotifier {
     String? note,
   }) {
     final canEditPrice = can('products.edit');
-    return {
+    final payload = <String, dynamic>{
       'shop_id': currentShop?.id,
       'items': cart.map((l) {
         final j = l.toJson();
@@ -268,10 +267,11 @@ class AppState extends ChangeNotifier {
         if (!canEditPrice) j.remove('unit_price');
         return j;
       }).toList(),
-      if (method != null) 'payment_method': method,
-      if (amountPaid != null) 'amount_paid': amountPaid,
-      if (customer != null && customer.isNotEmpty) 'customer': customer,
-      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     };
+    if (method != null) payload['payment_method'] = method;
+    if (amountPaid != null) payload['amount_paid'] = amountPaid;
+    if (customer != null && customer.isNotEmpty) payload['customer'] = customer;
+    if (note != null && note.trim().isNotEmpty) payload['note'] = note.trim();
+    return payload;
   }
 }

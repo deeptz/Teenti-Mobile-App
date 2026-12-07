@@ -103,7 +103,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
       onRefresh: () => _load(),
       child: ListView.separated(
         itemCount: _rows.length + 1,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
           if (i == _rows.length) {
             if (_rows.length >= _total) {

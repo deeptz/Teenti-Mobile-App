@@ -180,7 +180,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: ListView.separated(
         padding: const EdgeInsets.only(bottom: 88),
         itemCount: _items.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
           final p = _items[i];
           final color = p.outOfStock
