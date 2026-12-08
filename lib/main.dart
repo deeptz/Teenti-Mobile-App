@@ -3,13 +3,12 @@ import 'package:flutter/material.dart';
 import 'core/theme.dart';
 import 'screens/home_shell_screen.dart';
 import 'screens/sign_in_screen.dart';
-import 'screens/splash_screen.dart';
 import 'services/app_state.dart';
 import 'widgets/common.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Checks the saved token (GET /me) while the splash screen is showing.
+  // Checks the saved token (GET /me) during native launch.
   appState.restoreSession();
   runApp(const TeentiApp());
 }
@@ -24,7 +23,7 @@ class TeentiApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       navigatorKey: navigatorKey,
-      home: const SplashScreen(next: AuthGate()),
+      home: const AuthGate(),
     );
   }
 }

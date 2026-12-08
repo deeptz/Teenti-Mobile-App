@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../core/theme.dart';
 
 /// Teenti splash: orange background, white tent-arrow logo, wordmark, slogan.
-/// Shows for [duration], then fades to [next] (your sign-in / home switcher).
+/// Shows for [duration], then transitions to [next] (your sign-in / home switcher).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
@@ -21,19 +21,7 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..forward();
-
-  late final Animation<double> _fade =
-      CurvedAnimation(parent: _c, curve: Curves.easeOut);
-
-  late final Animation<double> _scale = Tween<double>(begin: 0.92, end: 1.0)
-      .animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack));
-
+class _SplashScreenState extends State<SplashScreen> {
   Timer? _timer;
 
   @override
@@ -57,7 +45,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    _c.dispose();
     super.dispose();
   }
 
@@ -78,45 +65,39 @@ class _SplashScreenState extends State<SplashScreen>
 
             return Align(
               alignment: const Alignment(0, -0.04),
-              child: FadeTransition(
-                opacity: _fade,
-                child: ScaleTransition(
-                  scale: _scale,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CustomPaint(
-                        size: Size(
-                          logoWidth,
-                          logoWidth * _TentArrowPainter.aspect,
-                        ),
-                        painter: const _TentArrowPainter(Colors.white),
-                      ),
-                      SizedBox(height: w * 0.045),
-                      Text(
-                        'Teenti',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: w * 0.11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
-                          height: 1.1,
-                        ),
-                      ),
-                      SizedBox(height: w * 0.02),
-                      Text(
-                        'Hema la biashara yako',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.88),
-                          fontSize: w * 0.034,
-                          fontWeight: FontWeight.w500,
-                          letterSpacing: 0.5,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CustomPaint(
+                    size: Size(
+                      logoWidth,
+                      logoWidth * _TentArrowPainter.aspect,
+                    ),
+                    painter: const _TentArrowPainter(Colors.white),
                   ),
-                ),
+                  SizedBox(height: w * 0.045),
+                  Text(
+                    'Teenti',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: w * 0.11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: -0.5,
+                      height: 1.1,
+                    ),
+                  ),
+                  SizedBox(height: w * 0.02),
+                  Text(
+                    'Hema la biashara yako',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontSize: w * 0.034,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.5,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
               ),
             );
           },

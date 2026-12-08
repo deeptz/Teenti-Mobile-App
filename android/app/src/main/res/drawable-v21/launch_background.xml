@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch background matching Teenti brand orange -->
+<!-- Native Android Launch Splash with Teenti Logo -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/ic_launcher_background" />
+    <item
+        android:drawable="@drawable/ic_tent_logo"
+        android:gravity="center" />
 </layer-list>
