@@ -5,13 +5,13 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
-import 'account_screen.dart';
 import 'collections_screen.dart';
 import 'customers_screen.dart';
 import 'my_day_screen.dart';
 import 'products_screen.dart';
 import 'reports_screen.dart';
 import 'sales_screen.dart';
+import 'settings_screen.dart';
 import 'till_screen.dart';
 
 class _Dest {
@@ -29,7 +29,7 @@ class _Dest {
 /// from the role name, so new roles work without an app update.
 ///
 /// Home screen: has `sell` -> Till; has `reports.view` -> Dashboard;
-/// only `collections.view` (accountant) -> Collections.
+/// reordered and with a top-right profile avatar button.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -79,8 +79,152 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         const _Dest('Customers', Icons.people_rounded, CustomersScreen()),
       if (me.can('sell'))
         const _Dest('My day', Icons.today_rounded, MyDayScreen()),
-      const _Dest('Account', Icons.person_rounded, AccountScreen()),
+      const _Dest('Settings', Icons.settings_rounded, SettingsScreen()),
     ];
+  }
+
+  void _openProfileSheet(BuildContext context, Me me) {
+    HapticFeedback.selectionClick();
+    final u = me.user;
+    final b = me.business;
+
+    showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        final currentShop = appState.currentShop;
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: AppTheme.brand,
+                      child: Text(
+                        u.name.isNotEmpty ? u.name[0].toUpperCase() : 'T',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            u.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            u.email,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Pill(u.roleLabel),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  elevation: 0,
+                  color: theme.colorScheme.surfaceContainerLow,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Colors.transparent,
+                      child: Icon(Icons.storefront_rounded, color: AppTheme.brand),
+                    ),
+                    title: Text(
+                      b.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text([
+                      if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
+                      b.vatRegistered ? 'VAT-registered' : 'Not VAT-registered',
+                    ].join(' · ')),
+                  ),
+                ),
+                const SectionTitle('Shops & Multi-Shop Tracking'),
+                Text(
+                  'Teenti tracks sales, stock, and profit across all your branches.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Card(
+                  elevation: 0,
+                  color: theme.colorScheme.surfaceContainerLow,
+                  child: Column(
+                    children: [
+                      for (final s in me.shops) ...[
+                        ListTile(
+                          leading: Icon(
+                            currentShop?.id == s.id
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            color: currentShop?.id == s.id
+                                ? AppTheme.brand
+                                : Colors.grey,
+                          ),
+                          title: Text(
+                            s.name,
+                            style: TextStyle(
+                              fontWeight: currentShop?.id == s.id
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                              color: currentShop?.id == s.id
+                                  ? AppTheme.brand
+                                  : null,
+                            ),
+                          ),
+                          subtitle: Text(
+                            (s.location ?? '').isNotEmpty
+                                ? s.location!
+                                : 'Shop branch',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          trailing: currentShop?.id == s.id
+                              ? const Pill('Active Shop')
+                              : null,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            appState.selectShop(s);
+                            Navigator.pop(ctx);
+                            toast(context, 'Tracking switched to ${s.name}');
+                          },
+                        ),
+                        if (s != me.shops.last) const Divider(height: 1),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _openMoreSheet(List<_Dest> dests, int activeIndex) {
@@ -180,9 +324,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             actions: [
               if (d.usesShop && appState.canPickShop)
                 Padding(
-                  padding: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.only(right: 8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       color: AppTheme.brand.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
@@ -205,7 +349,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 s.name,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 14,
+                                  fontSize: 13,
                                   color: AppTheme.brand,
                                 ),
                               ),
@@ -221,6 +365,27 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton(
+                  tooltip: 'Profile & Shops',
+                  icon: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: AppTheme.brand,
+                    child: Text(
+                      me.user.name.isNotEmpty
+                          ? me.user.name[0].toUpperCase()
+                          : 'T',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                  onPressed: () => _openProfileSheet(context, me),
+                ),
+              ),
             ],
           ),
           body: AnimatedSwitcher(

@@ -18,12 +18,17 @@ class TeentiApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Teenti',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      navigatorKey: navigatorKey,
-      home: const AuthGate(),
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) => MaterialApp(
+        title: 'Teenti',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: appState.themeMode,
+        navigatorKey: navigatorKey,
+        home: const AuthGate(),
+      ),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
@@ -36,6 +36,19 @@ class AppState extends ChangeNotifier {
 
   Me? me;
   Shop? currentShop;
+
+  ThemeMode themeMode = ThemeMode.light;
+  String language = 'en'; // 'en' or 'sw'
+
+  void setThemeMode(ThemeMode mode) {
+    themeMode = mode;
+    notifyListeners();
+  }
+
+  void setLanguage(String lang) {
+    language = lang;
+    notifyListeners();
+  }
 
   List<Product> products = [];
   bool productsLoading = false;
