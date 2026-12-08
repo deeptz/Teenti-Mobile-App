@@ -1,93 +1,67 @@
-# Teenti App (Hema la biashara yako)
+# Teenti App
 
-**Teenti** is a comprehensive, modern mobile Point of Sale (POS), inventory management, and business analytics application built for retail businesses in Tanzania and East Africa.
+Teenti is a Flutter Point of Sale (POS) and inventory management mobile application for retail businesses in Tanzania and East Africa.
 
----
+## Features
 
-## 🌟 Key Features
+### Point of Sale (Till)
+- Product catalogue search and cart management
+- Support for Cash, Mobile Money (M-Pesa, Tigo Pesa, Airtel Money), Card, and Invoice
+- Real-time stock checks during checkout
+- Quick cash denomination chips and quantity steppers
 
-### 🛒 Point of Sale (Till) & Checkout
-* **Fast Checkout**: Easily add products to cart, adjust quantities, and calculate totals in real-time.
-* **Multiple Payment Methods**: Supports Cash, Mobile Money (M-Pesa, Tigo Pesa, Airtel Money), Card, and Credit / Invoice.
-* **Instant Stock Checks**: Prevents selling items beyond available inventory.
+### Receipts & Sales
+- Printable and WhatsApp-shareable receipts
+- Itemized sales receipts with receipt numbers, cashier details, and shop information
+- Tanzania VAT support (18% VAT rate, VAT-inclusive pricing, and TIN display)
+- Complete sales history with date filters and voiding support
 
-### 🧾 Receipts & Sales Tracking
-* **Digital & Printable Receipts**: Generates clear, professional receipts complete with receipt numbers (e.g. `R-00101`), shop details, cashier info, and itemized totals.
-* **Tanzania VAT Compliance**: Supports VAT-inclusive pricing, configurable VAT rates (default 18%), and Taxpayer Identification Number (TIN) display.
-* **Sales History**: Complete log of past transactions with filtering and detailed views.
+### Inventory & Stock
+- Product management with buying price, selling price, and stock levels
+- Automatic low stock and out of stock indicators
+- Stock intake, counts, and inter-branch transfers
 
-### 📦 Inventory & Stock Control
-* **Product Catalog**: Manage selling price, buying cost, and stock quantities.
-* **Stock Alerts**: Automatic low-stock warnings (e.g. stock ≤ 5) and out-of-stock indicators.
-* **Stock Adjustments**: Track stock modifications and product updates across branches.
+### Multi-Shop & User Permissions
+- Single and multi-branch management
+- Permission-based access control for Owners, Managers, Sales Staff, and Accountants
 
-### 🏢 Multi-Shop & Role-Based Access Control
-* **Multi-Branch Support**: Seamlessly switch between multiple shop locations (e.g., Kariakoo Branch, Mwenge Branch).
-* **Granular Permissions**: 
-  * **Owner**: Full access to sales, stock, profit analytics, multi-shop creation, and VAT/TIN settings.
-  * **Manager**: Manage stock, view reports, process sales, and oversee branch operations.
-  * **Sales Staff / Cashier**: Till access, sales processing, and stock viewing.
-  * **Accountant**: Collections and financial report access.
+### Reports & Analytics
+- Daily cashier shift summary ("My Day")
+- Sales revenue, cost of goods sold, profit calculations, and payment breakdown reports
+- Customer purchase records and collections tracking
 
-### 📊 Dashboard & Financial Analytics
-* **"My Day" Daily Summary**: Real-time sales totals and cash drawer reconciliations for cashiers.
-* **Profit & Loss Analytics**: Track Gross Sales, Cost of Goods Sold (COGS), Net Profit, and Tax liabilities.
-* **Customer Management & Collections**: Track customer records and outstanding credit/payments.
+## Tech Stack
 
----
+- **Framework**: Flutter (Dart)
+- **UI**: Material 3
+- **State Management**: `AppState` ListenableBuilder
+- **Color Theme**: Brand Orange (`#D84D1F`)
 
-## 🎨 Design & Branding
-* **Primary Theme Color**: Modern Vibrant Orange (`#F97316`).
-* **Design System**: Material 3 with customized inputs, buttons, card layouts, and dialogs.
-* **Custom Logo**: Vector-drawn tent arrow emblem built using Flutter's `CustomPainter`.
-
----
-
-## 🛠️ Tech Stack & Architecture
-
-* **Framework**: [Flutter](https://flutter.dev/) (Dart)
-* **Design System**: Material 3
-* **State Management**: Reactive `AppState` notifier with `ListenableBuilder`
-* **API / Data Layer**: Layered `ApiService` architecture supporting REST API backends with mock fallback for offline/demo operation.
-
----
-
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
-* [Flutter SDK](https://docs.flutter.dev/get-started/install) (v3.0 or higher)
-* Android Studio / VS Code with Flutter extension
-* Android Emulator, iOS Simulator, or connected physical device
 
-### Installation & Running
+- Flutter SDK (3.0 or higher)
+- Android Studio or VS Code with Flutter extension
+- Connected Android device or emulator
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/your-username/TeentiApp.git
-   cd TeentiApp
-   ```
+### Development Setup
 
-2. **Install dependencies:**
+1. Fetch dependencies:
    ```bash
    flutter pub get
    ```
 
-3. **Run static analysis & tests:**
+2. Run static analysis:
    ```bash
    flutter analyze
-   flutter test
    ```
 
-4. **Run the application:**
+3. Start the application:
    ```bash
-   # Run on connected Android emulator or physical phone
    flutter run
-
-   # Run on Chrome for Web preview
-   flutter run -d chrome
    ```
 
----
+## License
 
-## 📄 License
 Copyright © Teenti. All rights reserved.
