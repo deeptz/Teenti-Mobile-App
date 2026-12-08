@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import '../models/models.dart';
@@ -79,6 +80,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
       if (_type == 'restock' && _updateBuying) 'update_buying_price': true,
     };
 
+    HapticFeedback.mediumImpact();
     setState(() => _saving = true);
     try {
       await api.stockChange(body);
@@ -98,58 +100,110 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
     final p = widget.product;
     const number = TextInputType.numberWithOptions(decimal: true);
     final canTransfer = _shops.length > 1;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(p.name)),
+      appBar: AppBar(
+        title: Text(
+          'Stock: ${p.name}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
           SegmentedButton<String>(
             segments: [
-              const ButtonSegment(value: 'restock', label: Text('Restock')),
-              const ButtonSegment(value: 'count', label: Text('Count')),
+              const ButtonSegment(
+                value: 'restock',
+                label: Text('Restock'),
+                icon: Icon(Icons.add_shopping_cart_rounded),
+              ),
+              const ButtonSegment(
+                value: 'count',
+                label: Text('Count'),
+                icon: Icon(Icons.pin_outlined),
+              ),
               ButtonSegment(
-                  value: 'transfer',
-                  label: const Text('Transfer'),
-                  enabled: canTransfer),
+                value: 'transfer',
+                label: const Text('Transfer'),
+                icon: const Icon(Icons.swap_horiz_rounded),
+                enabled: canTransfer,
+              ),
             ],
             selected: {_type},
-            onSelectionChanged: (s) => setState(() => _type = s.first),
+            onSelectionChanged: (s) {
+              HapticFeedback.selectionClick();
+              setState(() => _type = s.first);
+            },
           ),
-          const SizedBox(height: 8),
-          Text(switch (_type) {
-            'restock' => 'Goods came in: add them to the stock.',
-            'count' => 'Stock take: type the real number on the shelf.',
-            _ => 'Move stock from one shop to another.',
-          }),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded,
+                    size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    switch (_type) {
+                      'restock' => 'Goods came in: add them to the stock.',
+                      'count' =>
+                        'Stock take: type the real number on the shelf.',
+                      _ => 'Move stock from one shop to another.',
+                    },
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 16),
           if (_shops.length > 1)
             DropdownButtonFormField<int>(
               value: _shopId,
               decoration: InputDecoration(
-                  labelText: _type == 'transfer' ? 'From shop' : 'Shop'),
+                labelText: _type == 'transfer' ? 'From shop' : 'Shop',
+                prefixIcon: const Icon(Icons.storefront_rounded),
+              ),
               items: [
                 for (final s in _shops)
                   DropdownMenuItem(
-                      value: s.id,
-                      child: Text(
-                          '${s.name} (${qtyText(_stockIn(s.id))} ${p.unit})')),
+                    value: s.id,
+                    child: Text(
+                      '${s.name} (${qtyText(_stockIn(s.id))} ${p.unit})',
+                    ),
+                  ),
               ],
-              onChanged: (v) => setState(() {
-                _shopId = v ?? _shopId;
-                if (_toShopId == _shopId) _toShopId = null;
-              }),
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _shopId = v ?? _shopId;
+                  if (_toShopId == _shopId) _toShopId = null;
+                });
+              },
             ),
           if (_type == 'transfer') ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               value: _toShopId,
-              decoration: const InputDecoration(labelText: 'To shop'),
+              decoration: const InputDecoration(
+                labelText: 'To shop',
+                prefixIcon: Icon(Icons.output_rounded),
+              ),
               items: [
                 for (final s in _shops.where((s) => s.id != _shopId))
                   DropdownMenuItem(value: s.id, child: Text(s.name)),
               ],
-              onChanged: (v) => setState(() => _toShopId = v),
+              onChanged: (v) {
+                HapticFeedback.selectionClick();
+                setState(() => _toShopId = v);
+              },
             ),
           ],
           const SizedBox(height: 12),
@@ -158,12 +212,13 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
             keyboardType: number,
             decoration: InputDecoration(
               labelText: _type == 'count'
-                  ? 'Quantity on the shelf (${p.unit})'
+                  ? 'Quantity on shelf (${p.unit})'
                   : 'Quantity (${p.unit})',
+              suffixText: p.unit,
+              prefixIcon: const Icon(Icons.numbers_rounded),
             ),
           ),
           if (_type == 'restock') ...[
-            // Buying prices are only for people with costs.view.
             if (appState.can('costs.view')) ...[
               const SizedBox(height: 12),
               TextField(
@@ -171,16 +226,26 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                 keyboardType: number,
                 decoration: InputDecoration(
                   labelText: 'Cost per ${p.unit} (optional)',
+                  prefixText: 'TZS ',
+                  prefixIcon: const Icon(Icons.shopping_bag_outlined),
                   helperText: p.buyingPrice == null
                       ? null
                       : 'Defaults to ${money(p.buyingPrice!)}',
                 ),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Make this the new buying price'),
-                value: _updateBuying,
-                onChanged: (v) => setState(() => _updateBuying = v),
+              const SizedBox(height: 8),
+              Card(
+                elevation: 0,
+                color: theme.colorScheme.surfaceContainerLow,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                  title: const Text('Make this the new buying price'),
+                  value: _updateBuying,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _updateBuying = v);
+                  },
+                ),
               ),
             ],
           ],
@@ -188,22 +253,41 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           TextField(
             controller: _note,
             decoration: const InputDecoration(
-                labelText: 'Note (optional)', hintText: 'For example Invoice 5521'),
+              labelText: 'Note (optional)',
+              hintText: 'For example Invoice 5521',
+              prefixIcon: Icon(Icons.note_outlined),
+            ),
           ),
-          const SizedBox(height: 20),
-          FilledButton(
+        ],
+      ),
+      bottomSheet: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 12,
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          child: FilledButton(
             onPressed: _saving ? null : _save,
             child: _saving
                 ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Save'),
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Save Stock Change'),
           ),
-        ],
+        ),
       ),
     );
   }
 }
-
-

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/links.dart';
 import '../services/app_state.dart';
+import '../widgets/common.dart';
 import 'forgot_password_screen.dart';
 
 /// People sign in with the same email and password they use on teenti.com.
@@ -32,6 +34,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    HapticFeedback.mediumImpact();
     setState(() {
       _loading = true;
       _error = null;
@@ -67,42 +70,80 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Form(
                 key: _form,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('TEENTI · MAUZO',
-                        style: theme.textTheme.labelLarge
-                            ?.copyWith(color: theme.colorScheme.primary)),
-                    const SizedBox(height: 8),
-                    Text('Every sale, every shop, counted.',
-                        style: theme.textTheme.headlineMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Record sales, keep stock right, print VAT receipts and '
-                          'see your real profit, across all your shops.',
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const TeentiLogoIcon(
+                            size: 28,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TEENTI · MAUZO',
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            Text(
+                              'Hema la biashara yako',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 32),
-                    Text('Sign in', style: theme.textTheme.titleLarge),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Sign in',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    const Text(
-                        'Owners, managers and sales staff all sign in here.'),
-                    const SizedBox(height: 16),
+                    Text(
+                      'Please enter your email and password to sign in.',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     TextFormField(
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
-                      decoration: const InputDecoration(labelText: 'Email'),
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
                       validator: (v) => (v == null || !v.contains('@'))
                           ? 'Enter a valid email'
                           : null,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     TextFormField(
                       controller: _password,
                       obscureText: _hide,
                       autofillHints: const [AutofillHints.password],
                       decoration: InputDecoration(
                         labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           icon: Icon(_hide
                               ? Icons.visibility_outlined
@@ -110,8 +151,9 @@ class _SignInScreenState extends State<SignInScreen> {
                           onPressed: () => setState(() => _hide = !_hide),
                         ),
                       ),
-                      validator: (v) =>
-                      (v == null || v.isEmpty) ? 'Enter your password' : null,
+                      validator: (v) => (v == null || v.isEmpty)
+                          ? 'Enter your password'
+                          : null,
                       onFieldSubmitted: (_) => _submit(),
                     ),
                     Align(
@@ -127,8 +169,21 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
                     if (message != null) ...[
-                      Text(message,
-                          style: TextStyle(color: theme.colorScheme.error)),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.errorContainer
+                              .withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          message,
+                          style: TextStyle(
+                            color: theme.colorScheme.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                       if (code == 'terms_not_accepted')
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -137,18 +192,23 @@ class _SignInScreenState extends State<SignInScreen> {
                             child: const Text('Open teenti.com to accept'),
                           ),
                         ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 16),
                     ],
+                    const SizedBox(height: 8),
                     FilledButton(
                       onPressed: _loading ? null : _submit,
                       child: _loading
                           ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2))
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Text('Sign in'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
@@ -159,12 +219,6 @@ class _SignInScreenState extends State<SignInScreen> {
                           child: const Text('Create a business account'),
                         ),
                       ],
-                    ),
-                    const Text(
-                      'Staff accounts are created by the business owner on '
-                          'teenti.com (Team page).',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12),
                     ),
                   ],
                 ),

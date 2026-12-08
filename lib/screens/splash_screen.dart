@@ -29,7 +29,7 @@ class _SplashScreenState extends State<SplashScreen>
   )..forward();
 
   late final Animation<double> _fade =
-  CurvedAnimation(parent: _c, curve: Curves.easeOut);
+      CurvedAnimation(parent: _c, curve: Curves.easeOut);
 
   late final Animation<double> _scale = Tween<double>(begin: 0.92, end: 1.0)
       .animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack));
@@ -72,9 +72,10 @@ class _SplashScreenState extends State<SplashScreen>
         backgroundColor: AppTheme.brand,
         body: LayoutBuilder(
           builder: (context, box) {
-            // Everything scales with screen width so it matches the design
-            // on any phone.
+            // Well-proportioned layout scaling with screen size
             final w = box.maxWidth;
+            final logoWidth = w * 0.32;
+
             return Align(
               alignment: const Alignment(0, -0.04),
               child: FadeTransition(
@@ -85,28 +86,32 @@ class _SplashScreenState extends State<SplashScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       CustomPaint(
-                        size: Size(w * 0.28, w * 0.28 * _TentArrowPainter.aspect),
+                        size: Size(
+                          logoWidth,
+                          logoWidth * _TentArrowPainter.aspect,
+                        ),
                         painter: const _TentArrowPainter(Colors.white),
                       ),
-                      SizedBox(height: w * 0.103),
+                      SizedBox(height: w * 0.045),
                       Text(
-                        'teenti',
+                        'Teenti',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: w * 0.15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -w * 0.003,
-                          height: 1,
+                          fontSize: w * 0.11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.5,
+                          height: 1.1,
                         ),
                       ),
-                      SizedBox(height: w * 0.083),
+                      SizedBox(height: w * 0.02),
                       Text(
                         'Hema la biashara yako',
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: w * 0.05,
+                          color: Colors.white.withValues(alpha: 0.88),
+                          fontSize: w * 0.034,
                           fontWeight: FontWeight.w500,
-                          height: 1,
+                          letterSpacing: 0.5,
+                          height: 1.2,
                         ),
                       ),
                     ],

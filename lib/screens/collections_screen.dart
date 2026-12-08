@@ -99,11 +99,11 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
   }
 
   Color _statusColor(String s) => switch (s) {
-    'succeeded' => Colors.green.shade700,
-    'failed' => Colors.red.shade700,
-    'cancelled' => Colors.grey.shade700,
-    _ => Colors.orange.shade800,
-  };
+        'succeeded' => Colors.green.shade700,
+        'failed' => Colors.red.shade700,
+        'cancelled' => Colors.grey.shade700,
+        _ => Colors.orange.shade800,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +116,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final today = jmap(b['today']);
     final month = jmap(b['month']);
     final pending = jmap(b['pending']);
+    final theme = Theme.of(context);
 
     return RefreshIndicator(
       onRefresh: () => _load(),
@@ -123,33 +124,50 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         padding: const EdgeInsets.all(12),
         children: [
           Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
+            color: theme.colorScheme.primaryContainer,
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Balance (received after Teenti fees)'),
+                  Text(
+                    'Balance (received after Teenti fees)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onPrimaryContainer
+                          .withValues(alpha: 0.7),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text(money(jnum(b['balance'])),
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(
+                    money(jnum(b['balance'])),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onPrimaryContainer,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text(
-                      'Collected ${money(jnum(b['collected']))} · Fees ${money(jnum(b['fees']))} · ${jnum(b['count']).round()} payments'),
+                    'Collected ${money(jnum(b['collected']))} · Fees ${money(jnum(b['fees']))} · ${jnum(b['count']).round()} payments',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.3,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
+            childAspectRatio: 2.1,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
             children: [
               StatTile('Today (net)',
                   '${money(jnum(today['net']))} · ${jnum(today['count']).round()}'),
@@ -167,16 +185,30 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
               hintText: 'Phone, reference or receipt',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
-              suffixIcon: IconButton(
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: () => _load()),
+              suffixIcon: _search.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: () {
+                        _search.clear();
+                        _load();
+                      },
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      onPressed: () => _load(),
+                    ),
             ),
           ),
           const SizedBox(height: 8),
           ChipRow<int>(
-            options: const [(1, 'Today'), (7, '7 days'), (30, '30 days'), (0, 'All')],
+            options: const [
+              (1, 'Today'),
+              (7, '7 days'),
+              (30, '30 days'),
+              (0, 'All')
+            ],
             selected: _days,
             onSelected: (v) {
               _days = v;
@@ -200,7 +232,11 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           ),
           const SizedBox(height: 4),
           ChipRow<String>(
-            options: const [('', 'Any source'), ('till', 'Till'), ('api', 'Other systems')],
+            options: const [
+              ('', 'Any source'),
+              ('till', 'Till'),
+              ('api', 'Other systems')
+            ],
             selected: _source,
             onSelected: (v) {
               _source = v;
@@ -212,7 +248,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 '${jnum(_totals['count']).round()} payments · collected ${money(jnum(_totals['collected']))} · fees ${money(jnum(_totals['fees']))} · net ${money(jnum(_totals['net']))}',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           if (_loading)
@@ -220,20 +259,27 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           else if (_error != null)
             ErrorView(message: _error!, onRetry: _load)
           else if (_rows.isEmpty)
-              const Padding(
-                  padding: EdgeInsets.all(24), child: EmptyView('No payments found.'))
-            else ...[
-                for (final r in _rows) _row(context, r, me.mobileMoney),
-                if (_hasMore)
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: _loadingMore
-                        ? const Center(child: CircularProgressIndicator())
-                        : OutlinedButton(
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: EmptyView(
+                'No payments found.',
+                icon: Icons.account_balance_wallet_outlined,
+              ),
+            )
+          else ...[
+            for (final r in _rows) _row(context, r, me.mobileMoney),
+            if (_hasMore)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _loadingMore
+                    ? const Center(child: CircularProgressIndicator())
+                    : OutlinedButton.icon(
                         onPressed: () => _load(more: true),
-                        child: const Text('Load more')),
-                  ),
-              ],
+                        icon: const Icon(Icons.arrow_downward_rounded),
+                        label: const Text('Load more'),
+                      ),
+              ),
+          ],
         ],
       ),
     );
@@ -252,27 +298,33 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final extra = [
       if (r['network_receipt'] != null) 'Ref ${r['network_receipt']}',
       if (jnum(r['fee']) > 0) 'Fee ${money(jnum(r['fee']))}',
-      if (status == 'succeeded') 'You receive ${money(jnum(r['business_receives']))}',
+      if (status == 'succeeded')
+        'You receive ${money(jnum(r['business_receives']))}',
       if (r['failure_reason'] != null) '${r['failure_reason']}',
     ].join(' · ');
 
-    return Column(
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Row(
-            children: [
-              Text(money(jnum(r['amount'])),
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(width: 8),
-              Pill(status, color: _statusColor(status)),
-            ],
-          ),
-          subtitle: Text(extra.isEmpty ? details : '$details\n$extra'),
-          isThreeLine: extra.isNotEmpty,
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      child: ListTile(
+        title: Row(
+          children: [
+            Text(
+              money(jnum(r['amount'])),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Pill(status, color: _statusColor(status)),
+          ],
         ),
-        const Divider(height: 1),
-      ],
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(extra.isEmpty ? details : '$details\n$extra'),
+        ),
+        isThreeLine: extra.isNotEmpty,
+      ),
     );
   }
 }

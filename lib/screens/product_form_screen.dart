@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import '../models/models.dart';
@@ -78,24 +79,52 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> _newCategory() async {
     final c = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showAppBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
-        content: TextField(
-            controller: c,
-            autofocus: true,
-            decoration: const InputDecoration(labelText: 'Category name')),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Add'),
-          ),
-        ],
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'New Category',
+              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: c,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Category name',
+                prefixIcon: Icon(Icons.category_outlined),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(ctx, true);
+                    },
+                    child: const Text('Add'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
     if (ok != true || c.text.trim().isEmpty) return;
@@ -119,6 +148,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    HapticFeedback.mediumImpact();
     setState(() => _saving = true);
     try {
       if (_isEdit) {
@@ -192,23 +222,35 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   Widget build(BuildContext context) {
     final vatRegistered = appState.me!.business.vatRegistered;
     const number = TextInputType.numberWithOptions(decimal: true);
+    final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Edit product' : 'Add product')),
+      appBar: AppBar(
+        title: Text(
+          _isEdit ? 'Edit Product' : 'Add Product',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
       body: Form(
         key: _form,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
             TextFormField(
               controller: _name,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                prefixIcon: Icon(Icons.inventory_2_outlined),
+              ),
               validator: _required,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _sku,
-              decoration: const InputDecoration(labelText: 'SKU / barcode (optional)'),
+              decoration: const InputDecoration(
+                labelText: 'SKU / Barcode (optional)',
+                prefixIcon: Icon(Icons.qr_code_scanner_rounded),
+              ),
             ),
             const SizedBox(height: 12),
             Row(
@@ -218,19 +260,27 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     value: _categories.any((c) => c.id == _categoryId)
                         ? _categoryId
                         : null,
-                    decoration: const InputDecoration(labelText: 'Category'),
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      prefixIcon: Icon(Icons.category_outlined),
+                    ),
                     items: [
                       const DropdownMenuItem<int?>(
                           value: null, child: Text('None')),
                       for (final c in _categories)
-                        DropdownMenuItem<int?>(value: c.id, child: Text(c.name)),
+                        DropdownMenuItem<int?>(
+                            value: c.id, child: Text(c.name)),
                     ],
-                    onChanged: (v) => setState(() => _categoryId = v),
+                    onChanged: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _categoryId = v);
+                    },
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
                   tooltip: 'New category',
-                  icon: const Icon(Icons.add_circle_outline),
+                  icon: const Icon(Icons.add_rounded),
                   onPressed: _newCategory,
                 ),
               ],
@@ -239,14 +289,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             TextFormField(
               controller: _unit,
               decoration: const InputDecoration(
-                  labelText: 'Unit', helperText: 'For example pcs, kg, litre'),
+                labelText: 'Unit',
+                helperText: 'For example pcs, kg, litre',
+                prefixIcon: Icon(Icons.square_foot_rounded),
+              ),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _selling,
               keyboardType: number,
               decoration: const InputDecoration(
-                  labelText: 'Selling price (TZS)'),
+                labelText: 'Selling price (TZS)',
+                prefixText: 'TZS ',
+                prefixIcon: Icon(Icons.sell_outlined),
+              ),
               validator: _price,
             ),
             // Buying price is only for people with costs.view.
@@ -255,8 +311,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               TextFormField(
                 controller: _buying,
                 keyboardType: number,
-                decoration:
-                const InputDecoration(labelText: 'Buying price (TZS)'),
+                decoration: const InputDecoration(
+                  labelText: 'Buying price (TZS)',
+                  prefixText: 'TZS ',
+                  prefixIcon: Icon(Icons.shopping_bag_outlined),
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -264,40 +323,71 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               controller: _reorder,
               keyboardType: number,
               decoration: const InputDecoration(
-                  labelText: 'Reorder level',
-                  helperText: 'Shows "low stock" at or below this number'),
+                labelText: 'Reorder level',
+                helperText: 'Shows "low stock" at or below this number',
+                prefixIcon: Icon(Icons.warning_amber_rounded),
+              ),
             ),
             if (vatRegistered)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('VAT-exempt product'),
-                subtitle: const Text('No VAT is charged on this item'),
-                value: _vatExempt,
-                onChanged: (v) => setState(() => _vatExempt = v),
+              Card(
+                margin: const EdgeInsets.only(top: 12),
+                elevation: 0,
+                color: theme.colorScheme.surfaceContainerLow,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  title: const Text('VAT-exempt product'),
+                  subtitle: const Text('No VAT is charged on this item'),
+                  value: _vatExempt,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _vatExempt = v);
+                  },
+                ),
               ),
             if (!_isEdit && _opening.isNotEmpty) ...[
               const SectionTitle('Opening stock'),
               for (final s in appState.shops)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: TextField(
                     controller: _opening[s.id],
                     keyboardType: number,
-                    decoration: InputDecoration(labelText: s.name),
+                    decoration: InputDecoration(
+                      labelText: s.name,
+                      prefixIcon: const Icon(Icons.storefront_rounded),
+                    ),
                   ),
                 ),
             ],
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: _saving
-                  ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Save'),
+          ],
+        ),
+      ),
+      bottomSheet: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 12,
+              offset: const Offset(0, -4),
             ),
           ],
+        ),
+        child: SafeArea(
+          child: FilledButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('Save Product'),
+          ),
         ),
       ),
     );

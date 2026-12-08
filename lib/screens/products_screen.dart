@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
@@ -84,6 +85,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _openDetail(Product p) async {
+    HapticFeedback.selectionClick();
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
         builder: (_) => ProductDetailScreen(productId: p.id)));
     if (mounted) {
@@ -93,6 +95,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _add() async {
+    HapticFeedback.lightImpact();
     final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(builder: (_) => const ProductFormScreen()));
     if (saved == true && mounted) {
@@ -107,10 +110,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return Scaffold(
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text('Add product'),
-      )
+              onPressed: _add,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add product'),
+            )
           : null,
       body: Column(
         children: [
@@ -122,10 +125,19 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   controller: _search,
                   onChanged: _searchChanged,
                   enabled: _status != 'restock',
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Search name or SKU',
-                    prefixIcon: Icon(Icons.search),
+                    prefixIcon: const Icon(Icons.search_rounded),
                     isDense: true,
+                    suffixIcon: _search.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _search.clear();
+                              _load();
+                            },
+                          )
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -152,6 +164,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         Switch(
                           value: _archived,
                           onChanged: (v) {
+                            HapticFeedback.selectionClick();
                             _archived = v;
                             _load();
                           },
@@ -172,46 +185,95 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Widget _body(BuildContext context) {
     if (_loading) return const Spinner();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (_items.isEmpty) return const EmptyView('No products found.');
+    if (_items.isEmpty) {
+      return const EmptyView(
+        'No products found.',
+        icon: Icons.inventory_2_outlined,
+      );
+    }
 
     final scheme = Theme.of(context).colorScheme;
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.only(bottom: 88),
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 88, top: 4),
         itemCount: _items.length,
-        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
           final p = _items[i];
           final color = p.outOfStock
               ? scheme.error
               : p.lowStock
-              ? Colors.orange.shade800
-              : null;
+                  ? Colors.orange.shade800
+                  : null;
           final details = [
             if ((p.sku ?? '').isNotEmpty) p.sku!,
             if (p.category != null) p.category!.name,
             'Sell ${money(p.sellingPrice)}',
-            // Buying price is only sent to people with costs.view.
             if (p.buyingPrice != null) 'Buy ${money(p.buyingPrice!)}',
           ].join(' · ');
-          return ListTile(
-            title: Row(
-              children: [
-                Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
-                if (p.archived) ...[
-                  const SizedBox(width: 8),
-                  const Pill('Archived'),
+
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Hero(
+                tag: 'product-icon-${p.id}',
+                child: CircleAvatar(
+                  backgroundColor:
+                      (color ?? scheme.primary).withValues(alpha: 0.12),
+                  child: Icon(
+                    Icons.inventory_2_rounded,
+                    color: color ?? scheme.primary,
+                    size: 22,
+                  ),
+                ),
+              ),
+              title: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      p.name,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  if (p.archived) ...[
+                    const SizedBox(width: 8),
+                    const Pill('Archived'),
+                  ],
                 ],
-              ],
+              ),
+              subtitle: Text(
+                details,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Colors.grey,
+                  ),
+                ],
+              ),
+              onTap: () => _openDetail(p),
             ),
-            subtitle: Text(details),
-            trailing: Text(
-              p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold, color: color),
-            ),
-            onTap: () => _openDetail(p),
           );
         },
       ),

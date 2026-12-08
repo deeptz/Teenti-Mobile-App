@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/api_client.dart';
@@ -105,6 +106,12 @@ class _ChargeScreenState extends State<ChargeScreen> {
     });
   }
 
+  void _setCashChip(double value) {
+    HapticFeedback.selectionClick();
+    _amount.text = value.toStringAsFixed(0);
+    _onAmountChanged(_amount.text);
+  }
+
   // ------------------------------------------------------------ charging
 
   Map<String, dynamic> _customer() {
@@ -149,6 +156,7 @@ class _ChargeScreenState extends State<ChargeScreen> {
       return;
     }
 
+    HapticFeedback.mediumImpact();
     setState(() => _busy = true);
     // One new key for each sale the cashier confirms. The SAME key is used
     // for every retry, so the server can never record it twice.
@@ -215,166 +223,398 @@ class _ChargeScreenState extends State<ChargeScreen> {
     final q = _quote;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Charge')),
+      appBar: AppBar(
+        title: const Text('Charge', style: TextStyle(fontWeight: FontWeight.bold)),
+      ),
       body: q == null
           ? (_loadingQuote
-          ? const Spinner()
-          : ErrorView(
-          message: _quoteError ?? 'Could not load the totals.',
-          onRetry: _loadQuote))
+              ? const Spinner()
+              : ErrorView(
+                  message: _quoteError ?? 'Could not load the totals.',
+                  onRetry: _loadQuote))
           : ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _summary(context, q),
-          if (_quoteError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_quoteError!,
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.error)),
-            ),
-          if (q.priceChanges.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text(
-                  'Some prices were changed to the listed price.'),
-            ),
-          const SectionTitle('Payment method'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final o in methods)
-                ChoiceChip(
-                  label: Text(o.label),
-                  selected: _method == o.value,
-                  onSelected: _busy
-                      ? null
-                      : (_) => setState(() => _method = o.value),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+              children: [
+                _hugeTotalHeader(context, q),
+                if (_quoteError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _quoteError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (q.priceChanges.isNotEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text('Some prices were changed to the listed price.'),
+                  ),
+                const SectionTitle('Payment method'),
+                _paymentMethodCards(methods),
+                const SizedBox(height: 16),
+                if (_method == 'cash') _cashSection(context, q),
+                if (_method == 'mobile_money')
+                  _mobileMoneySection(context, q, mm),
+                const SizedBox(height: 16),
+                Card(
+                  elevation: 0,
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  child: ExpansionTile(
+                    shape: Border.all(color: Colors.transparent),
+                    title: const Text(
+                      'Customer & Note (optional)',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _custName,
+                              decoration: const InputDecoration(
+                                labelText: 'Customer name',
+                                prefixIcon: Icon(Icons.person_outline_rounded),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _custPhone,
+                              keyboardType: TextInputType.phone,
+                              decoration: const InputDecoration(
+                                labelText: 'Customer phone',
+                                helperText:
+                                    'With a phone number the customer is saved.',
+                                prefixIcon: Icon(Icons.phone_outlined),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _custTin,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Customer TIN (9 digits)',
+                                prefixIcon: Icon(Icons.badge_outlined),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _note,
+                              maxLength: 500,
+                              decoration: const InputDecoration(
+                                labelText: 'Note',
+                                prefixIcon: Icon(Icons.note_outlined),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-            ],
+              ],
+            ),
+      bottomSheet: q != null
+          ? Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 12,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: SafeArea(
+                child: FilledButton(
+                  onPressed: _busy ? null : _charge,
+                  child: _busy
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          _method == 'mobile_money' && _prompt
+                              ? 'Send payment request'
+                              : 'Charge ${money(q.total)}',
+                        ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _hugeTotalHeader(BuildContext context, Quote q) {
+    final theme = Theme.of(context);
+    final vat = _me.business.vatRegistered;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        children: [
+          Text(
+            'TOTAL AMOUNT DUE',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              money(q.total),
+              style: theme.textTheme.headlineLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onPrimaryContainer,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
-          if (_method == 'cash') _cashSection(context, q),
-          if (_method == 'mobile_money') _mobileMoneySection(context, q, mm),
-          const SizedBox(height: 8),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('Customer and note (optional)'),
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              TextField(
-                controller: _custName,
-                decoration:
-                const InputDecoration(labelText: 'Customer name'),
+              _headerStat(
+                context,
+                'Items',
+                '${q.items.length}',
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _custPhone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    labelText: 'Customer phone',
-                    helperText: 'With a phone number the customer is saved.'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _custTin,
-                keyboardType: TextInputType.number,
-                decoration:
-                const InputDecoration(labelText: 'Customer TIN (9 digits)'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _note,
-                maxLength: 500,
-                decoration: const InputDecoration(labelText: 'Note'),
-              ),
+              if (vat) ...[
+                _headerStat(
+                  context,
+                  'Subtotal',
+                  money(q.subtotal),
+                ),
+                _headerStat(
+                  context,
+                  'VAT',
+                  money(q.vatTotal),
+                ),
+              ],
             ],
-          ),
-          const SizedBox(height: 16),
-          // Disabled while sending, so "Charge" can't be tapped twice.
-          FilledButton(
-            onPressed: _busy ? null : _charge,
-            child: _busy
-                ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(_method == 'mobile_money' && _prompt
-                ? 'Send payment request'
-                : 'Charge ${money(q.total)}'),
           ),
         ],
       ),
     );
   }
 
-  Widget _summary(BuildContext context, Quote q) {
-    final t = Theme.of(context).textTheme;
-    final vat = _me.business.vatRegistered;
-    Widget row(String a, String b, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(child: Text(a, style: style)),
-          Text(b, style: style),
-        ],
-      ),
-    );
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            for (final i in q.items)
-              row(
-                '${qtyText(i.qty)} × ${i.name}${vat && i.vatExempt ? ' *' : ''}',
-                money(i.lineTotal),
-              ),
-            const Divider(height: 24),
-            if (vat) ...[
-              row('Subtotal (excl. VAT)', money(q.subtotal)),
-              row('VAT', money(q.vatTotal)),
-              const SizedBox(height: 4),
-            ],
-            row('TOTAL', money(q.total),
-                style: t.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-          ],
+  Widget _headerStat(BuildContext context, String label, String value) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
+          ),
         ),
-      ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.onPrimaryContainer,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paymentMethodCards(List<Option> methods) {
+    final theme = Theme.of(context);
+
+    IconData getIcon(String value) => switch (value) {
+          'cash' => Icons.payments_rounded,
+          'mobile_money' => Icons.phone_android_rounded,
+          'card' => Icons.credit_card_rounded,
+          _ => Icons.account_balance_wallet_rounded,
+        };
+
+    return Row(
+      children: [
+        for (final o in methods)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: _busy
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _method = o.value);
+                      },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  decoration: BoxDecoration(
+                    color: _method == o.value
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _method == o.value
+                          ? theme.colorScheme.primary
+                          : Colors.grey.shade300,
+                      width: 2,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        getIcon(o.value),
+                        color: _method == o.value
+                            ? Colors.white
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        o.label,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _method == o.value
+                              ? Colors.white
+                              : theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
   Widget _cashSection(BuildContext context, Quote q) {
     final paid = _paid();
     final short = paid != null && paid < q.total;
-    // Change comes from the server, only when it was worked out for this amount.
     final change = (paid != null && _quotedPaid == paid) ? q.change : null;
+    final theme = Theme.of(context);
+
+    final denominations = <double>{
+      q.total,
+      if (q.total < 2000) 2000,
+      if (q.total < 5000) 5000,
+      if (q.total < 10000) 10000,
+      if (q.total < 20000) 20000,
+      if (q.total < 50000) 50000,
+    }.toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const Text(
+          'Quick Cash Chips',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final val in denominations)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    label: Text(
+                      val == q.total ? 'Exact (${money(val)})' : money(val),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    onPressed: () => _setCashChip(val),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         TextField(
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: _onAmountChanged,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
           decoration: const InputDecoration(
-              labelText: 'Cash received (optional)', prefixText: 'TZS '),
+            labelText: 'Cash received (optional)',
+            prefixText: 'TZS ',
+            prefixStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
         ),
         if (short)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text('Less than the total.',
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    size: 18, color: theme.colorScheme.error),
+                const SizedBox(width: 6),
+                Text(
+                  'Less than the total.',
+                  style: TextStyle(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
           ),
         if (change != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('Change: ${money(change)}',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.bold)),
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.green.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.green.shade200),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'CHANGE TO RETURN',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green.shade900,
+                  ),
+                ),
+                Text(
+                  money(change),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green.shade900,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );
@@ -387,22 +627,40 @@ class _ChargeScreenState extends State<ChargeScreen> {
         if (mm.enabled)
           SegmentedButton<bool>(
             segments: const [
-              ButtonSegment(value: true, label: Text('Send prompt')),
-              ButtonSegment(value: false, label: Text('Already paid')),
+              ButtonSegment(
+                value: true,
+                label: Text('Send prompt'),
+                icon: Icon(Icons.send_rounded),
+              ),
+              ButtonSegment(
+                value: false,
+                label: Text('Already paid'),
+                icon: Icon(Icons.check_circle_outline_rounded),
+              ),
             ],
             selected: {_prompt},
-            onSelectionChanged: (s) => setState(() => _prompt = s.first),
+            onSelectionChanged: (s) {
+              HapticFeedback.selectionClick();
+              setState(() => _prompt = s.first);
+            },
           ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         if (!_prompt || !mm.enabled)
-          const Text(
-              'Use this when the customer already paid outside Teenti (for example to the shop\'s own Lipa number). The sale is recorded as mobile money.')
+          Card(
+            elevation: 0,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: const Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Use this when the customer already paid outside Teenti (for example to the shop\'s own Lipa number). The sale is recorded as mobile money.',
+              ),
+            ),
+          )
         else ...[
           TextField(
             controller: _mmPhone,
             keyboardType: TextInputType.phone,
             onChanged: (v) {
-              // Suggest the network from the number, but let the cashier change it.
               final g = guessNetwork(v);
               if (g != null &&
                   mm.networks.any((n) => n.value == g) &&
@@ -411,11 +669,17 @@ class _ChargeScreenState extends State<ChargeScreen> {
               }
             },
             decoration: const InputDecoration(
-                labelText: "Customer's phone number", hintText: '0712 345 678'),
+              labelText: "Customer's phone number",
+              hintText: '0712 345 678',
+              prefixIcon: Icon(Icons.phone_iphone_rounded),
+            ),
           ),
-          const SizedBox(height: 12),
-          const Text('Network (confirm with the customer)'),
-          const SizedBox(height: 4),
+          const SizedBox(height: 14),
+          const Text(
+            'Network (confirm with customer)',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -424,16 +688,30 @@ class _ChargeScreenState extends State<ChargeScreen> {
                 ChoiceChip(
                   label: Text(n.label),
                   selected: _network == n.value,
-                  onSelected: (_) => setState(() => _network = n.value),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _network = n.value);
+                  },
                 ),
             ],
           ),
           if (q.customerPays != null) ...[
             const SizedBox(height: 12),
-            Text(
-              mm.feePaidBy == 'customer'
-                  ? 'The customer pays ${money(q.customerPays!)} (includes a ${money(q.fee ?? 0)} fee).'
-                  : 'The customer pays ${money(q.customerPays!)}. Fee ${money(q.fee ?? 0)} is paid by the business; you receive ${money(q.businessReceives ?? 0)}.',
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .secondaryContainer
+                    .withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                mm.feePaidBy == 'customer'
+                    ? 'The customer pays ${money(q.customerPays!)} (includes a ${money(q.fee ?? 0)} fee).'
+                    : 'The customer pays ${money(q.customerPays!)}. Fee ${money(q.fee ?? 0)} is paid by the business; you receive ${money(q.businessReceives ?? 0)}.',
+                style: const TextStyle(fontSize: 13),
+              ),
             ),
           ],
         ],

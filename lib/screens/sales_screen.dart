@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
@@ -89,6 +90,7 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   Future<void> _open(SaleSummary s) async {
+    HapticFeedback.selectionClick();
     try {
       final sale = await api.sale(s.id);
       if (!mounted) return;
@@ -98,6 +100,17 @@ class _SalesScreenState extends State<SalesScreen> {
     } catch (e) {
       if (mounted) toast(context, errorText(e));
     }
+  }
+
+  String _dateGroupKey(DateTime date) {
+    final now = tzNow();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(target).inDays;
+
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return fmtDate(date);
   }
 
   @override
@@ -117,12 +130,20 @@ class _SalesScreenState extends State<SalesScreen> {
                 onSubmitted: (_) => _load(),
                 decoration: InputDecoration(
                   hintText: 'Receipt no, customer, phone or TIN',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
-                  suffixIcon: IconButton(
-                    icon: const Icon(Icons.arrow_forward),
-                    onPressed: () => _load(),
-                  ),
+                  suffixIcon: _search.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded),
+                          onPressed: () {
+                            _search.clear();
+                            _load();
+                          },
+                        )
+                      : IconButton(
+                          icon: const Icon(Icons.arrow_forward_rounded),
+                          onPressed: () => _load(),
+                        ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -155,19 +176,23 @@ class _SalesScreenState extends State<SalesScreen> {
               if (shops.length > 1 && me.user.shopId == null)
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: DropdownButton<int?>(
-                    value: _shopId,
-                    hint: const Text('All shops'),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                          value: null, child: Text('All shops')),
-                      for (final s in shops)
-                        DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-                    ],
-                    onChanged: (v) {
-                      _shopId = v;
-                      _load();
-                    },
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: DropdownButton<int?>(
+                      value: _shopId,
+                      hint: const Text('All shops'),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                            value: null, child: Text('All shops')),
+                        for (final s in shops)
+                          DropdownMenuItem<int?>(
+                              value: s.id, child: Text(s.name)),
+                      ],
+                      onChanged: (v) {
+                        _shopId = v;
+                        _load();
+                      },
+                    ),
                   ),
                 ),
             ],
@@ -181,63 +206,128 @@ class _SalesScreenState extends State<SalesScreen> {
   Widget _body(BuildContext context) {
     if (_loading) return const Spinner();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (_items.isEmpty) return const EmptyView('No sales found.');
+    if (_items.isEmpty) {
+      return const EmptyView(
+        'No sales found for this filter.',
+        icon: Icons.receipt_long_rounded,
+      );
+    }
 
     final me = appState.me!;
-    return RefreshIndicator(
-      onRefresh: () => _load(),
-      child: ListView.separated(
-        itemCount: _items.length + (_next != null ? 1 : 0),
-        separatorBuilder: (_, _) => const Divider(height: 1),
-        itemBuilder: (_, i) {
-          if (i == _items.length) {
-            return Padding(
-              padding: const EdgeInsets.all(12),
-              child: _loadingMore
-                  ? const Center(child: CircularProgressIndicator())
-                  : OutlinedButton(
-                onPressed: () => _load(more: true),
-                child: const Text('Load more'),
-              ),
-            );
-          }
-          final s = _items[i];
-          final details = [
-            fmtDateTime(s.createdAt),
-            if ((s.shopName ?? '').isNotEmpty && me.shops.length > 1) s.shopName!,
-            me.paymentLabel(s.paymentMethod),
-            if ((s.customerName ?? '').isNotEmpty) s.customerName!,
-          ].join(' · ');
-          return ListTile(
-            title: Row(
-              children: [
-                Text(s.receiptNo),
-                if (s.isVoided) ...[
-                  const SizedBox(width: 8),
-                  Pill('VOIDED', color: Theme.of(context).colorScheme.error),
-                ],
-              ],
+    final theme = Theme.of(context);
+
+    // Group items by date section
+    final grouped = <String, List<SaleSummary>>{};
+    for (final s in _items) {
+      final key = _dateGroupKey(s.createdAt);
+      grouped.putIfAbsent(key, () => []).add(s);
+    }
+
+    final listElements = <Widget>[];
+    grouped.forEach((dateHeader, sales) {
+      listElements.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+          child: Text(
+            dateHeader.toUpperCase(),
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.primary,
+              letterSpacing: 1,
             ),
-            subtitle: Text(details),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(money(s.total),
+          ),
+        ),
+      );
+      for (final s in sales) {
+        final details = [
+          fmtDateTime(s.createdAt),
+          if ((s.shopName ?? '').isNotEmpty && me.shops.length > 1)
+            s.shopName!,
+          me.paymentLabel(s.paymentMethod),
+          if ((s.customerName ?? '').isNotEmpty) s.customerName!,
+        ].join(' · ');
+
+        listElements.add(
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              title: Row(
+                children: [
+                  Text(
+                    s.receiptNo,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  if (s.isVoided) ...[
+                    const SizedBox(width: 8),
+                    Pill('VOIDED', color: theme.colorScheme.error),
+                  ],
+                ],
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  details,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    money(s.total),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       decoration:
-                      s.isVoided ? TextDecoration.lineThrough : null,
-                    )),
-                // Profit is only sent to people with costs.view.
-                if (s.profit != null)
-                  Text('Profit ${money(s.profit!)}',
-                      style: Theme.of(context).textTheme.bodySmall),
-              ],
+                          s.isVoided ? TextDecoration.lineThrough : null,
+                      color: s.isVoided ? theme.colorScheme.error : null,
+                    ),
+                  ),
+                  if (s.profit != null)
+                    Text(
+                      'Profit ${money(s.profit!)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: Colors.green.shade700,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                ],
+              ),
+              onTap: () => _open(s),
             ),
-            onTap: () => _open(s),
-          );
-        },
+          ),
+        );
+      }
+    });
+
+    if (_next != null) {
+      listElements.add(
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: _loadingMore
+              ? const Center(child: CircularProgressIndicator())
+              : OutlinedButton.icon(
+                  onPressed: () => _load(more: true),
+                  icon: const Icon(Icons.arrow_downward_rounded),
+                  label: const Text('Load more sales'),
+                ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _load(),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: listElements,
       ),
     );
   }

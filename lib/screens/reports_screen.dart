@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
@@ -57,6 +58,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Future<void> _pickRange() async {
+    HapticFeedback.selectionClick();
     final now = DateTime.now();
     final r = await showDateRangePicker(
       context: context,
@@ -90,7 +92,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 children: [
                   Expanded(
                     child: ChipRow<int>(
-                      options: const [(1, 'Today'), (7, '7 days'), (30, '30 days')],
+                      options: const [
+                        (1, 'Today'),
+                        (7, '7 days'),
+                        (30, '30 days')
+                      ],
                       selected: _days,
                       onSelected: (v) {
                         _days = v;
@@ -100,29 +106,41 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                   IconButton(
                     tooltip: 'Choose dates',
-                    icon: Icon(Icons.date_range,
-                        color: _days == -1
-                            ? Theme.of(context).colorScheme.primary
-                            : null),
+                    icon: Icon(
+                      Icons.date_range_rounded,
+                      color: _days == -1
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
                     onPressed: _pickRange,
                   ),
                 ],
               ),
               if (_days == -1 && _custom != null)
-                Text('${fmtApiDate(_from)} to ${fmtApiDate(_to)}'),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, top: 2),
+                  child: Text(
+                    '${fmtApiDate(_from)} to ${fmtApiDate(_to)}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
               if (me.shops.length > 1 && me.user.shopId == null)
-                DropdownButton<int?>(
-                  value: _shopId,
-                  items: [
-                    const DropdownMenuItem<int?>(
-                        value: null, child: Text('All shops')),
-                    for (final s in me.shops)
-                      DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
-                  ],
-                  onChanged: (v) {
-                    _shopId = v;
-                    _load();
-                  },
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: DropdownButton<int?>(
+                    value: _shopId,
+                    items: [
+                      const DropdownMenuItem<int?>(
+                          value: null, child: Text('All shops')),
+                      for (final s in me.shops)
+                        DropdownMenuItem<int?>(
+                            value: s.id, child: Text(s.name)),
+                    ],
+                    onChanged: (v) {
+                      _shopId = v;
+                      _load();
+                    },
+                  ),
                 ),
             ],
           ),
@@ -141,6 +159,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (d == null) return const SizedBox.shrink();
 
     final me = appState.me!;
+    final theme = Theme.of(context);
     final totals = jmap(d['totals']);
     final daily = jrows(d['daily']);
     final top = jrows(d['top_products']);
@@ -154,21 +173,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.3,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
+            childAspectRatio: 2.1,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
             children: [
               StatTile('Sales', '${jnum(totals['sales']).round()}'),
               StatTile('Revenue', money(jnum(totals['revenue']))),
               if (vat) StatTile('VAT', money(jnum(totals['vat']))),
-              StatTile('Net revenue (excl. VAT)', money(jnum(totals['net_revenue']))),
-              // Cost and profit are only sent to people with costs.view.
+              StatTile('Net revenue (excl. VAT)',
+                  money(jnum(totals['net_revenue']))),
               if (jhas(totals, 'cost'))
                 StatTile('Cost of goods', money(jnum(totals['cost']))),
               if (jhas(totals, 'profit'))
@@ -181,81 +200,159 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ),
           if (jnum(alerts['low_stock']) > 0 || jnum(alerts['out_of_stock']) > 0)
             Card(
-              color: Theme.of(context).colorScheme.tertiaryContainer,
+              margin: const EdgeInsets.only(top: 12),
+              color: theme.colorScheme.tertiaryContainer,
               child: ListTile(
-                leading: const Icon(Icons.warning_amber_outlined),
+                leading: const Icon(Icons.warning_amber_rounded),
                 title: Text(
-                    '${jnum(alerts['low_stock']).round()} low on stock · ${jnum(alerts['out_of_stock']).round()} out of stock'),
+                  '${jnum(alerts['low_stock']).round()} low on stock · ${jnum(alerts['out_of_stock']).round()} out of stock',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           if (daily.length > 1) ...[
             const SectionTitle('Day by day'),
-            for (final r in daily)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
                   children: [
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                          (r['date']?.toString() ?? '').length >= 10
-                              ? '${r['date'].toString().substring(8, 10)}/${r['date'].toString().substring(5, 7)}'
-                              : '',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ),
-                    Expanded(
-                      child: LinearProgressIndicator(
-                        value: maxRevenue == 0
-                            ? 0
-                            : jnum(r['revenue']) / maxRevenue,
-                        minHeight: 10,
-                        borderRadius: BorderRadius.circular(5),
+                    for (final r in daily)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 52,
+                              child: Text(
+                                (r['date']?.toString() ?? '').length >= 10
+                                    ? '${r['date'].toString().substring(8, 10)}/${r['date'].toString().substring(5, 7)}'
+                                    : '',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: LinearProgressIndicator(
+                                value: maxRevenue == 0
+                                    ? 0
+                                    : jnum(r['revenue']) / maxRevenue,
+                                minHeight: 12,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 100,
+                              child: Text(
+                                money(jnum(r['revenue'])),
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                  fontFeatures: [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    SizedBox(
-                      width: 96,
-                      child: Text(money(jnum(r['revenue'])),
-                          textAlign: TextAlign.end),
-                    ),
                   ],
                 ),
               ),
+            ),
           ],
           if (top.isNotEmpty) ...[
             const SectionTitle('Best sellers'),
-            for (final r in top)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('${r['name']}'),
-                subtitle: Text(
-                    '${qtyText(jnum(r['qty']))} ${r['unit'] ?? ''} · ${jnum(r['sales']).round()} sales'
-                        '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}'),
-                trailing: Text(money(jnum(r['revenue']))),
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerLow,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: top.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final r = top[i];
+                  return ListTile(
+                    title: Text('${r['name']}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      '${qtyText(jnum(r['qty']))} ${r['unit'] ?? ''} · ${jnum(r['sales']).round()} sales'
+                      '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}',
+                    ),
+                    trailing: Text(
+                      money(jnum(r['revenue'])),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  );
+                },
               ),
+            ),
           ],
           if (byMethod.isNotEmpty) ...[
             const SectionTitle('By payment method'),
-            for (final r in byMethod)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text(me.paymentLabel('${r['payment_method']}')),
-                subtitle: Text('${jnum(r['sales']).round()} sales'),
-                trailing: Text(money(jnum(r['revenue']))),
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerLow,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: byMethod.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final r = byMethod[i];
+                  return ListTile(
+                    title: Text(me.paymentLabel('${r['payment_method']}'),
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${jnum(r['sales']).round()} sales'),
+                    trailing: Text(
+                      money(jnum(r['revenue'])),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  );
+                },
               ),
+            ),
           ],
           if (byShop.isNotEmpty) ...[
             const SectionTitle('By shop'),
-            for (final r in byShop)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                title: Text('${r['name']}'),
-                subtitle: Text('${jnum(r['sales']).round()} sales'
-                    '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}'),
-                trailing: Text(money(jnum(r['revenue']))),
+            Card(
+              elevation: 0,
+              color: theme.colorScheme.surfaceContainerLow,
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: byShop.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) {
+                  final r = byShop[i];
+                  return ListTile(
+                    title: Text('${r['name']}',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${jnum(r['sales']).round()} sales'
+                        '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}'),
+                    trailing: Text(
+                      money(jnum(r['revenue'])),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  );
+                },
               ),
+            ),
           ],
         ],
       ),

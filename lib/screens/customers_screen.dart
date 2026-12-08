@@ -81,11 +81,20 @@ class _CustomersScreenState extends State<CustomersScreen> {
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
               hintText: 'Search name or phone',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
-              suffixIcon: IconButton(
-                  icon: const Icon(Icons.arrow_forward),
-                  onPressed: () => _load()),
+              suffixIcon: _search.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: () {
+                        _search.clear();
+                        _load();
+                      },
+                    )
+                  : IconButton(
+                      icon: const Icon(Icons.arrow_forward_rounded),
+                      onPressed: () => _load(),
+                    ),
             ),
           ),
         ),
@@ -97,28 +106,45 @@ class _CustomersScreenState extends State<CustomersScreen> {
   Widget _body(BuildContext context) {
     if (_loading) return const Spinner();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (_rows.isEmpty) return const EmptyView('No customers yet.');
+    if (_rows.isEmpty) {
+      return const EmptyView(
+        'No customers yet.',
+        icon: Icons.people_outline_rounded,
+      );
+    }
+
+    final theme = Theme.of(context);
 
     return RefreshIndicator(
       onRefresh: () => _load(),
-      child: ListView.separated(
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 24, top: 4),
         itemCount: _rows.length + 1,
-        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) {
           if (i == _rows.length) {
             if (_rows.length >= _total) {
               return Padding(
-                padding: const EdgeInsets.all(12),
-                child: Center(child: Text('$_total customers')),
+                padding: const EdgeInsets.all(16),
+                child: Center(
+                  child: Text(
+                    '$_total customers in total',
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               );
             }
             return Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: _loadingMore
                   ? const Center(child: CircularProgressIndicator())
-                  : OutlinedButton(
-                  onPressed: () => _load(more: true),
-                  child: Text('Load more (${_rows.length} of $_total)')),
+                  : OutlinedButton.icon(
+                      onPressed: () => _load(more: true),
+                      icon: const Icon(Icons.arrow_downward_rounded),
+                      label: Text('Load more (${_rows.length} of $_total)'),
+                    ),
             );
           }
           final c = _rows[i];
@@ -129,11 +155,31 @@ class _CustomersScreenState extends State<CustomersScreen> {
             '${jnum(c['purchases']).round()} purchases',
             if (last != null) 'last ${fmtDate(last)}',
           ].join(' · ');
-          return ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-            title: Text((c['name'] ?? 'Customer').toString()),
-            subtitle: Text(subtitle),
-            trailing: Text(money(jnum(c['total_spent']))),
+
+          return Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: theme.colorScheme.primaryContainer,
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              title: Text(
+                (c['name'] ?? 'Customer').toString(),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(subtitle),
+              trailing: Text(
+                money(jnum(c['total_spent'])),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           );
         },
       ),

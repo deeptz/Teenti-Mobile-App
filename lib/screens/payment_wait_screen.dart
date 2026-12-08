@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
@@ -88,6 +89,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
   }
 
   Future<void> _stop() async {
+    HapticFeedback.selectionClick();
     setState(() => _stopping = true);
     try {
       await api.cancelPayment(_p.id);
@@ -110,25 +112,89 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(
+              width: 56,
+              height: 56,
+              child: CircularProgressIndicator(
+                strokeWidth: 3.5,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
           const SizedBox(height: 24),
           Text(
             p.isSucceeded
                 ? 'Payment received. Recording the sale…'
-                : 'Waiting for the customer to enter their PIN…',
+                : 'Waiting for customer PIN prompt…',
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
-          Text('${p.networkLabel ?? p.network} · ${p.phone}'),
-          Text(money(p.amount),
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              '${p.networkLabel ?? p.network} · ${p.phone}',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            money(p.amount),
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.primary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 28),
+          _stepCard(
+            context,
+            icon: Icons.send_rounded,
+            title: '1. Payment prompt sent',
+            subtitle: 'Prompt requested on ${p.phone}',
+            done: true,
+          ),
+          const SizedBox(height: 8),
+          _stepCard(
+            context,
+            icon: Icons.touch_app_rounded,
+            title: '2. Customer enters M-Pesa / Money PIN',
+            subtitle: 'Ask the customer to confirm on their phone',
+            active: !p.isSucceeded,
+            done: p.isSucceeded,
+          ),
+          const SizedBox(height: 8),
+          _stepCard(
+            context,
+            icon: Icons.receipt_rounded,
+            title: '3. Generating receipt',
+            subtitle: 'Finalizing sale record',
+            active: p.isSucceeded,
+          ),
+          const SizedBox(height: 32),
           if (p.isPending)
-            OutlinedButton(
+            OutlinedButton.icon(
               onPressed: _stopping ? null : _stop,
-              child: const Text('Stop waiting'),
+              icon: _stopping
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.stop_circle_outlined),
+              label: const Text('Stop waiting'),
             ),
         ],
       );
@@ -136,16 +202,34 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cancel_outlined, size: 48),
-          const SizedBox(height: 16),
-          Text('Stopped waiting', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          // The prompt on the customer's phone can't be withdrawn.
-          const Text(
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.cancel_outlined,
+              size: 56,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Stopped waiting',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
             'If the customer still pays, the sale will be recorded automatically.',
             textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 32),
           FilledButton(
             onPressed: () => Navigator.of(context).pop('ended'),
             child: const Text('Back'),
@@ -157,12 +241,33 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
-          const SizedBox(height: 16),
-          Text('Payment failed', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(p.message, textAlign: TextAlign.center),
-          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.errorContainer,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.error_outline_rounded,
+              size: 56,
+              color: theme.colorScheme.error,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'Payment failed',
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: theme.colorScheme.error,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            p.message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 32),
           FilledButton(
             onPressed: () => Navigator.of(context).pop('ended'),
             child: const Text('Try again or use another method'),
@@ -172,12 +277,78 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mobile money')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: content,
+      appBar: AppBar(
+        title: const Text('Mobile Money', style: TextStyle(fontWeight: FontWeight.bold)),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: content,
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _stepCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    bool done = false,
+    bool active = false,
+  }) {
+    final theme = Theme.of(context);
+    final color = done
+        ? Colors.green.shade700
+        : active
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4);
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: active
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+            : theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: active ? theme.colorScheme.primary : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(done ? Icons.check_circle_rounded : icon, color: color, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: active || done
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

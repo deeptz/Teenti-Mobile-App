@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
+import '../widgets/common.dart';
 import 'account_screen.dart';
 import 'collections_screen.dart';
 import 'customers_screen.dart';
@@ -60,24 +63,94 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   List<_Dest> _destinations(Me me) {
     return [
       if (me.can('sell'))
-        const _Dest('Till', Icons.point_of_sale, TillScreen(), usesShop: true),
+        const _Dest('Till', Icons.point_of_sale_rounded, TillScreen(), usesShop: true),
       if (me.can('reports.view'))
-        const _Dest('Dashboard', Icons.insights_outlined, ReportsScreen()),
+        const _Dest('Dashboard', Icons.insights_rounded, ReportsScreen()),
       if (me.can('sales.view'))
-        const _Dest('Sales', Icons.receipt_long_outlined, SalesScreen()),
+        const _Dest('Sales', Icons.receipt_long_rounded, SalesScreen()),
       if (me.can('products.edit') || me.can('stock.edit'))
-        const _Dest('Products & stock', Icons.inventory_2_outlined,
+        const _Dest('Products & stock', Icons.inventory_2_rounded,
             ProductsScreen(),
             usesShop: true),
       if (me.can('collections.view'))
-        const _Dest('Collections', Icons.account_balance_wallet_outlined,
+        const _Dest('Collections', Icons.account_balance_wallet_rounded,
             CollectionsScreen()),
       if (me.can('customers.view'))
-        const _Dest('Customers', Icons.people_outline, CustomersScreen()),
+        const _Dest('Customers', Icons.people_rounded, CustomersScreen()),
       if (me.can('sell'))
-        const _Dest('My day', Icons.today_outlined, MyDayScreen()),
-      const _Dest('Account', Icons.account_circle_outlined, AccountScreen()),
+        const _Dest('My day', Icons.today_rounded, MyDayScreen()),
+      const _Dest('Account', Icons.person_rounded, AccountScreen()),
     ];
+  }
+
+  void _openMoreSheet(List<_Dest> dests, int activeIndex) {
+    showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(
+                  children: [
+                    Text(
+                      'More Options',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.brand,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: dests.length - 4,
+                  itemBuilder: (ctx, i) {
+                    final destIndex = i + 4;
+                    final d = dests[destIndex];
+                    final isSelected = destIndex == activeIndex;
+                    return ListTile(
+                      leading: Icon(
+                        d.icon,
+                        color: isSelected ? AppTheme.brand : Colors.grey.shade700,
+                      ),
+                      title: Text(
+                        d.label,
+                        style: TextStyle(
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected ? AppTheme.brand : null,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? const Icon(Icons.check_rounded, color: AppTheme.brand)
+                          : const Icon(Icons.chevron_right_rounded),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _index = destIndex);
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -92,6 +165,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final index = _index.clamp(0, dests.length - 1);
         final d = dests[index];
         final shop = appState.currentShop;
+        final hasMoreTab = dests.length > 5;
+        final visibleDests = hasMoreTab ? dests.sublist(0, 4) : dests;
+        final navBarIndex = (hasMoreTab && index >= 4) ? 4 : index;
 
         return Scaffold(
           appBar: AppBar(
@@ -99,61 +175,95 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               d.usesShop && shop != null && !appState.canPickShop
                   ? '${d.label} · ${shop.name}'
                   : d.label,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
               if (d.usesShop && appState.canPickShop)
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<int>(
-                      value: shop?.id,
-                      items: [
-                        for (final s in me.shops)
-                          DropdownMenuItem(value: s.id, child: Text(s.name)),
-                      ],
-                      onChanged: (id) {
-                        if (id == null) return;
-                        appState.selectShop(
-                            me.shops.firstWhere((s) => s.id == id));
-                      },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.brand.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppTheme.brand.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        value: shop?.id,
+                        icon: const Icon(
+                          Icons.arrow_drop_down_rounded,
+                          color: AppTheme.brand,
+                        ),
+                        items: [
+                          for (final s in me.shops)
+                            DropdownMenuItem(
+                              value: s.id,
+                              child: Text(
+                                s.name,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: AppTheme.brand,
+                                ),
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) {
+                          if (id == null) return;
+                          HapticFeedback.selectionClick();
+                          appState.selectShop(
+                              me.shops.firstWhere((s) => s.id == id));
+                        },
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
-          drawer: Drawer(
-            child: SafeArea(
-              child: Column(
-                children: [
-                  UserAccountsDrawerHeader(
-                    accountName: Text(me.user.name),
-                    accountEmail:
-                    Text('${me.business.name} · ${me.user.roleLabel}'),
-                    currentAccountPicture: const CircleAvatar(
-                        child: Icon(Icons.person_outline, size: 32)),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: EdgeInsets.zero,
-                      children: [
-                        for (var i = 0; i < dests.length; i++)
-                          ListTile(
-                            leading: Icon(dests[i].icon),
-                            title: Text(dests[i].label),
-                            selected: i == index,
-                            onTap: () {
-                              setState(() => _index = i);
-                              Navigator.pop(context);
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+          body: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: KeyedSubtree(
+              key: ValueKey(d.label),
+              child: d.page,
             ),
           ),
-          body: KeyedSubtree(key: ValueKey(d.label), child: d.page),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: navBarIndex,
+            onDestinationSelected: (i) {
+              HapticFeedback.selectionClick();
+              if (hasMoreTab && i == 4) {
+                _openMoreSheet(dests, index);
+              } else {
+                setState(() => _index = i);
+              }
+            },
+            destinations: [
+              for (final t in visibleDests)
+                NavigationDestination(
+                  icon: Icon(t.icon),
+                  selectedIcon: Icon(t.icon, color: AppTheme.brand),
+                  label: t.label,
+                ),
+              if (hasMoreTab)
+                NavigationDestination(
+                  icon: Icon(
+                    index >= 4
+                        ? dests[index].icon
+                        : Icons.more_horiz_rounded,
+                  ),
+                  selectedIcon: Icon(
+                    index >= 4
+                        ? dests[index].icon
+                        : Icons.more_horiz_rounded,
+                    color: AppTheme.brand,
+                  ),
+                  label: index >= 4 ? dests[index].label : 'More',
+                ),
+            ],
+          ),
         );
       },
     );

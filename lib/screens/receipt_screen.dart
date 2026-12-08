@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import '../core/links.dart';
@@ -36,6 +37,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       appState.me?.paymentLabel(_sale.paymentMethod) ?? _sale.paymentMethod;
 
   Future<void> _print() async {
+    HapticFeedback.lightImpact();
     try {
       await ReceiptPrinter.print(
           buildReceiptText(_sale, paymentLabel: _paymentLabel));
@@ -46,28 +48,57 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   Future<void> _whatsApp() async {
+    HapticFeedback.lightImpact();
     final controller = TextEditingController(text: _sale.customer.phone ?? '');
-    final number = await showDialog<String>(
+    final number = await showAppBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Send by WhatsApp'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.phone,
-          autofocus: true,
-          decoration: const InputDecoration(
-              labelText: "Customer's phone number", hintText: '0712 345 678'),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Send by WhatsApp',
+              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.phone,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: "Customer's phone number",
+                hintText: '0712 345 678',
+                prefixIcon: Icon(Icons.phone_rounded),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.send_rounded),
+                    label: const Text('Open WhatsApp'),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(ctx, controller.text);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Open WhatsApp'),
-          ),
-        ],
       ),
     );
     if (number == null || digitsOnly(number).isEmpty) return;
@@ -91,35 +122,74 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   Future<void> _void() async {
+    HapticFeedback.mediumImpact();
     final reason = TextEditingController();
-    final ok = await showDialog<bool>(
+    final ok = await showAppBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Void ${_sale.receiptNo}?'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'The sale stays on record, marked voided. Its stock goes back to the shop and the owner is told.'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reason,
-              decoration: const InputDecoration(labelText: 'Reason'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Keep sale')),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Void sale'),
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      color: theme.colorScheme.error, size: 28),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Void ${_sale.receiptNo}?',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'The sale stays on record, marked voided. Its stock goes back to the shop and the owner is told.',
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: reason,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for voiding',
+                  hintText: 'e.g. Returned goods / cashier error',
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Keep sale'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.colorScheme.error,
+                        foregroundColor: theme.colorScheme.onError,
+                      ),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.pop(ctx, true);
+                      },
+                      child: const Text('Void sale'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
     if (ok != true) return;
     if (reason.text.trim().isEmpty) {
@@ -148,20 +218,26 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final theme = Theme.of(context);
     final s = _sale;
     final b = s.business;
-    final bold = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold);
+    final bold =
+        theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold);
     final hasExempt = b.vatRegistered && s.items.any((i) => i.vatExempt);
 
     Widget row(String a, String c, {TextStyle? style}) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(child: Text(a, style: style)),
-          const SizedBox(width: 8),
-          Text(c, style: style),
-        ],
-      ),
-    );
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(child: Text(a, style: style)),
+              const SizedBox(width: 8),
+              Text(
+                c,
+                style: (style ?? theme.textTheme.bodyMedium)?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        );
 
     final shopLine = [
       if (s.shop != null) s.shop!.name,
@@ -174,9 +250,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(b.vatRegistered ? 'VAT receipt' : 'Receipt')),
+        appBar: AppBar(
+          title: Text(
+            b.vatRegistered ? 'VAT Receipt' : 'Receipt',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -189,135 +270,220 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
                         children: [
-                          Text('VOIDED',
-                              style: bold?.copyWith(
-                                  color: theme.colorScheme.onErrorContainer)),
+                          Text(
+                            'VOIDED',
+                            style: bold?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
+                            ),
+                          ),
                           if ((s.voidedReason ?? '').isNotEmpty)
-                            Text(s.voidedReason!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                    color: theme.colorScheme.onErrorContainer)),
+                            Text(
+                              s.voidedReason!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(b.name,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.titleLarge),
-                          if (shopLine.isNotEmpty)
-                            Text(shopLine, textAlign: TextAlign.center),
-                          if ((b.tin ?? '').isNotEmpty ||
-                              (b.vrn ?? '').isNotEmpty)
-                            Text(
+                  PaperReceiptContainer(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          b.name,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        if (shopLine.isNotEmpty)
+                          Text(
+                            shopLine,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if ((b.tin ?? '').isNotEmpty ||
+                            (b.vrn ?? '').isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
                               [
                                 if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
                                 if ((b.vrn ?? '').isNotEmpty) 'VRN ${b.vrn}',
                               ].join('   '),
                               textAlign: TextAlign.center,
-                            ),
-                          const Divider(height: 24),
-                          row('Receipt ${s.receiptNo}', fmtDateTime(s.createdAt)),
-                          if ((s.seller ?? '').isNotEmpty)
-                            row('Served by', s.seller!),
-                          if ((s.customer.name ?? '').isNotEmpty)
-                            row('Customer', s.customer.name!),
-                          const Divider(height: 24),
-                          for (final i in s.items)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 3),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  row(
-                                    '${i.name}${b.vatRegistered && i.vatExempt ? ' *' : ''}',
-                                    money(i.lineTotal),
-                                  ),
-                                  Text(
-                                    '${qtyText(i.qty)} ${i.unit} × ${money(i.unitPrice)}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          const Divider(height: 24),
-                          if (b.vatRegistered) ...[
-                            row('Subtotal (excl. VAT)', money(s.subtotal)),
-                            row('VAT ${qtyText(s.vatRate)}%', money(s.vatTotal)),
-                            const SizedBox(height: 4),
-                          ],
-                          row('TOTAL', money(s.total), style: bold),
-                          if (hasExempt) ...[
-                            const SizedBox(height: 4),
-                            Text('* VAT-exempt item',
-                                style: theme.textTheme.bodySmall),
-                          ],
-                          const Divider(height: 24),
-                          row('Paid by', _paymentLabel),
-                          if (s.amountPaid != null)
-                            row('Amount paid', money(s.amountPaid!)),
-                          if (s.change != null) row('Change', money(s.change!)),
-                          if ((s.note ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text('Note: ${s.note}',
-                                style: theme.textTheme.bodySmall),
-                          ],
-                          if ((b.receiptFooter ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            Text(b.receiptFooter!, textAlign: TextAlign.center),
-                          ],
+                          ),
+                        const Divider(height: 28),
+                        row('Receipt ${s.receiptNo}', fmtDateTime(s.createdAt)),
+                        if ((s.seller ?? '').isNotEmpty)
+                          row('Served by', s.seller!),
+                        if ((s.customer.name ?? '').isNotEmpty)
+                          row('Customer', s.customer.name!),
+                        const Divider(height: 28),
+                        for (final i in s.items)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                row(
+                                  '${i.name}${b.vatRegistered && i.vatExempt ? ' *' : ''}',
+                                  money(i.lineTotal),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                Text(
+                                  '${qtyText(i.qty)} ${i.unit} × ${money(i.unitPrice)}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        const Divider(height: 28),
+                        if (b.vatRegistered) ...[
+                          row('Subtotal (excl. VAT)', money(s.subtotal)),
+                          row('VAT ${qtyText(s.vatRate)}%', money(s.vatTotal)),
+                          const SizedBox(height: 4),
                         ],
-                      ),
+                        row(
+                          'TOTAL',
+                          money(s.total),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (hasExempt) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '* VAT-exempt item',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                        const Divider(height: 28),
+                        row('Paid by', _paymentLabel),
+                        if (s.amountPaid != null)
+                          row('Amount paid', money(s.amountPaid!)),
+                        if (s.change != null) row('Change', money(s.change!)),
+                        if ((s.note ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Note: ${s.note}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
+                        if ((b.receiptFooter ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            b.receiptFooter!,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                   if (appState.can('costs.view') && s.profit != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('Profit on this sale: ${money(s.profit!)}',
-                          style: theme.textTheme.bodySmall),
-                    ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          icon: const Icon(Icons.print_outlined),
-                          label: const Text('Print'),
-                          onPressed: _busy ? null : _print,
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        'Profit on this sale: ${money(s.profit!)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          icon: const Icon(Icons.send_outlined),
-                          label: const Text('WhatsApp'),
-                          onPressed: _busy ? null : _whatsApp,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if ((s.receiptUrl ?? '').isNotEmpty)
-                    TextButton(
-                      onPressed: () => openUrl(s.receiptUrl!),
-                      child: const Text('Open receipt page'),
-                    ),
-                  if (appState.can('sales.void') && !s.isVoided)
-                    TextButton(
-                      onPressed: _busy ? null : _void,
-                      style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error),
-                      child: const Text('Void this sale'),
                     ),
                 ],
               ),
+            ),
+          ),
+        ),
+        bottomSheet: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.1),
+                blurRadius: 12,
+                offset: const Offset(0, -4),
+              ),
+            ],
+          ),
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        icon: const Icon(Icons.print_rounded),
+                        label: const Text('Print'),
+                        onPressed: _busy ? null : _print,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        icon: const Icon(Icons.send_rounded),
+                        label: const Text('WhatsApp'),
+                        onPressed: _busy ? null : _whatsApp,
+                      ),
+                    ),
+                  ],
+                ),
+                if ((s.receiptUrl ?? '').isNotEmpty ||
+                    (appState.can('sales.void') && !s.isVoided)) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if ((s.receiptUrl ?? '').isNotEmpty)
+                        TextButton(
+                          onPressed: () => openUrl(s.receiptUrl!),
+                          child: const Text('Open receipt page'),
+                        ),
+                      if (appState.can('sales.void') && !s.isVoided) ...[
+                        if ((s.receiptUrl ?? '').isNotEmpty)
+                          const Text(' · ',
+                              style: TextStyle(color: Colors.grey)),
+                        TextButton(
+                          onPressed: _busy ? null : _void,
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error,
+                          ),
+                          child: const Text('Void this sale'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
             ),
           ),
         ),
