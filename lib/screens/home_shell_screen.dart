@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 import 'collections_screen.dart';
 import 'customers_screen.dart';
-import 'my_day_screen.dart';
 import 'products_screen.dart';
 import 'reports_screen.dart';
 import 'sales_screen.dart';
@@ -69,16 +69,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (me.can('sales.view'))
         const _Dest('Sales', Icons.receipt_long_rounded, SalesScreen()),
       if (me.can('products.edit') || me.can('stock.edit'))
-        const _Dest('Products & stock', Icons.inventory_2_rounded,
-            ProductsScreen(),
+        const _Dest('Stock', Icons.inventory_2_rounded, ProductsScreen(),
             usesShop: true),
       if (me.can('collections.view'))
         const _Dest('Collections', Icons.account_balance_wallet_rounded,
             CollectionsScreen()),
       if (me.can('customers.view'))
         const _Dest('Customers', Icons.people_rounded, CustomersScreen()),
-      if (me.can('sell'))
-        const _Dest('My day', Icons.today_rounded, MyDayScreen()),
       const _Dest('Settings', Icons.settings_rounded, SettingsScreen()),
     ];
   }
@@ -317,8 +314,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           appBar: AppBar(
             title: Text(
               d.usesShop && shop != null && !appState.canPickShop
-                  ? '${d.label} · ${shop.name}'
-                  : d.label,
+                  ? '${tr(d.label)} · ${shop.name}'
+                  : tr(d.label),
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             actions: [
@@ -410,7 +407,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 NavigationDestination(
                   icon: Icon(t.icon),
                   selectedIcon: Icon(t.icon, color: AppTheme.brand),
-                  label: t.label,
+                  label: tr(t.label),
                 ),
               if (hasMoreTab)
                 NavigationDestination(
@@ -425,7 +422,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         : Icons.more_horiz_rounded,
                     color: AppTheme.brand,
                   ),
-                  label: index >= 4 ? dests[index].label : 'More',
+                  label: index >= 4 ? tr(dests[index].label) : tr('More'),
                 ),
             ],
           ),

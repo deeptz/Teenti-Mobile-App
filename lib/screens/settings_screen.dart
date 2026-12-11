@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/links.dart';
+import '../core/i18n.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 
-/// App Settings: Theme mode, Language, Password Change, Web Links & Sign Out.
+/// App Settings: Theme mode, Language switcher, Shops Management, Password Change & Sign Out.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -14,11 +14,10 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  Future<void> _changePassword(BuildContext context) async {
+  Future<void> _addShop(BuildContext context) async {
     HapticFeedback.selectionClick();
-    final current = TextEditingController();
-    final next = TextEditingController();
-    final confirm = TextEditingController();
+    final name = TextEditingController();
+    final location = TextEditingController();
     String? error;
     var busy = false;
 
@@ -32,36 +31,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Change Password',
+                tr('Add Shop Branch'),
                 style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
               ),
               const SizedBox(height: 16),
               TextField(
-                controller: current,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Current password',
-                  prefixIcon: Icon(Icons.lock_outline_rounded),
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: tr('Shop Name'),
+                  hintText: 'e.g. Mwenge Branch',
+                  prefixIcon: const Icon(Icons.storefront_rounded),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
-                controller: next,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'New password (at least 8 characters)',
-                  prefixIcon: Icon(Icons.lock_reset_rounded),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: confirm,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Repeat new password',
-                  prefixIcon: Icon(Icons.check_circle_outline_rounded),
+                controller: location,
+                decoration: InputDecoration(
+                  labelText: tr('Location (optional)'),
+                  hintText: 'e.g. Dar es Salaam',
+                  prefixIcon: const Icon(Icons.location_on_outlined),
                 ),
               ),
               if (error != null) ...[
@@ -80,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: busy ? null : () => Navigator.pop(ctx),
-                      child: const Text('Cancel'),
+                      child: Text(tr('Cancel')),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -89,15 +80,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       onPressed: busy
                           ? null
                           : () async {
-                              HapticFeedback.mediumImpact();
-                              if (next.text.length < 8) {
+                              if (name.text.trim().isEmpty) {
                                 setLocal(() => error =
-                                    'The new password needs at least 8 characters.');
-                                return;
-                              }
-                              if (next.text != confirm.text) {
-                                setLocal(() =>
-                                    error = 'The new passwords do not match.');
+                                    appState.language == 'sw'
+                                        ? 'Weka jina la duka'
+                                        : 'Enter a shop name.');
                                 return;
                               }
                               setLocal(() {
@@ -105,11 +92,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 error = null;
                               });
                               try {
-                                await api.changePassword(
-                                    current.text, next.text);
+                                await appState.addShop(name.text.trim());
                                 if (ctx.mounted) Navigator.pop(ctx);
                                 if (context.mounted) {
-                                  toast(context, 'Password changed.');
+                                  toast(
+                                    context,
+                                    appState.language == 'sw'
+                                        ? 'Duka jipya limeongezwa.'
+                                        : 'New shop added.',
+                                  );
                                 }
                               } catch (e) {
                                 setLocal(() {
@@ -127,7 +118,141 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text('Change'),
+                          : Text(tr('Save')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _changePassword(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirm = TextEditingController();
+    String? error;
+    var busy = false;
+
+    await showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Change password'),
+                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: current,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: tr('Current password'),
+                  prefixIcon: const Icon(Icons.lock_outline_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: next,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: tr('New password (at least 8 characters)'),
+                  prefixIcon: const Icon(Icons.lock_reset_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: confirm,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: tr('Repeat new password'),
+                  prefixIcon: const Icon(Icons.check_circle_outline_rounded),
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(ctx).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: busy ? null : () => Navigator.pop(ctx),
+                      child: Text(tr('Cancel')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              HapticFeedback.mediumImpact();
+                              if (next.text.length < 8) {
+                                setLocal(() => error =
+                                    appState.language == 'sw'
+                                        ? 'Nenosiri jipya linahitaji angalau tarakimu 8.'
+                                        : 'The new password needs at least 8 characters.');
+                                return;
+                              }
+                              if (next.text != confirm.text) {
+                                setLocal(() => error =
+                                    appState.language == 'sw'
+                                        ? 'Manenosiri mapya hayafanani.'
+                                        : 'The new passwords do not match.');
+                                return;
+                              }
+                              setLocal(() {
+                                busy = true;
+                                error = null;
+                              });
+                              try {
+                                await api.changePassword(
+                                    current.text, next.text);
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (context.mounted) {
+                                  toast(
+                                    context,
+                                    appState.language == 'sw'
+                                        ? 'Nenosiri limebadilishwa.'
+                                        : 'Password changed.',
+                                  );
+                                }
+                              } catch (e) {
+                                setLocal(() {
+                                  busy = false;
+                                  error = errorText(e);
+                                });
+                              }
+                            },
+                      child: busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(tr('Save')),
                     ),
                   ),
                 ],
@@ -142,6 +267,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final me = appState.me;
+    final currentShop = appState.currentShop;
 
     return ListenableBuilder(
       listenable: appState,
@@ -149,7 +276,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const SectionTitle('App Preferences'),
+            SectionTitle(tr('App Preferences')),
             Card(
               elevation: 0,
               color: theme.colorScheme.surfaceContainerLow,
@@ -163,7 +290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Icon(Icons.palette_outlined),
                         const SizedBox(width: 10),
                         Text(
-                          'App Theme',
+                          tr('App Theme'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -172,21 +299,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 12),
                     SegmentedButton<ThemeMode>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ThemeMode.light,
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode_outlined),
+                          label: Text(tr('Light')),
+                          icon: const Icon(Icons.light_mode_outlined),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          label: Text('Dark'),
-                          icon: Icon(Icons.dark_mode_outlined),
+                          label: Text(tr('Dark')),
+                          icon: const Icon(Icons.dark_mode_outlined),
                         ),
                         ButtonSegment(
                           value: ThemeMode.system,
-                          label: Text('System'),
-                          icon: Icon(Icons.brightness_auto_outlined),
+                          label: Text(tr('System')),
+                          icon: const Icon(Icons.brightness_auto_outlined),
                         ),
                       ],
                       selected: {appState.themeMode},
@@ -203,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Icon(Icons.translate_rounded),
                         const SizedBox(width: 10),
                         Text(
-                          'Language',
+                          tr('Language'),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -212,16 +339,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 12),
                     SegmentedButton<String>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: 'en',
-                          label: Text('English'),
-                          icon: Icon(Icons.language_rounded),
+                          label: Text(tr('English')),
+                          icon: const Icon(Icons.language_rounded),
                         ),
                         ButtonSegment(
                           value: 'sw',
-                          label: Text('Kiswahili'),
-                          icon: Icon(Icons.language_rounded),
+                          label: Text(tr('Kiswahili')),
+                          icon: const Icon(Icons.language_rounded),
                         ),
                       ],
                       selected: {appState.language},
@@ -240,7 +367,75 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
-            const SectionTitle('Security & Administration'),
+            if (me != null) ...[
+              SectionTitle(tr('Shops & Locations')),
+              Card(
+                elevation: 0,
+                color: theme.colorScheme.surfaceContainerLow,
+                child: Column(
+                  children: [
+                    for (final s in me.shops) ...[
+                      ListTile(
+                        leading: Icon(
+                          currentShop?.id == s.id
+                              ? Icons.check_circle_rounded
+                              : Icons.storefront_rounded,
+                          color: currentShop?.id == s.id
+                              ? theme.colorScheme.primary
+                              : Colors.grey,
+                        ),
+                        title: Text(
+                          s.name,
+                          style: TextStyle(
+                            fontWeight: currentShop?.id == s.id
+                                ? FontWeight.bold
+                                : FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          (s.location ?? '').isNotEmpty
+                              ? s.location!
+                              : (appState.language == 'sw'
+                                  ? 'Duka la biashara'
+                                  : 'Shop branch'),
+                        ),
+                        trailing: currentShop?.id == s.id
+                            ? Pill(tr('Active Shop'))
+                            : null,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          appState.selectShop(s);
+                          toast(
+                            context,
+                            appState.language == 'sw'
+                                ? 'Umechagua duka la ${s.name}'
+                                : 'Selected ${s.name}',
+                          );
+                        },
+                      ),
+                      if (s != me.shops.last) const Divider(height: 1),
+                    ],
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(
+                        Icons.add_business_rounded,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        tr('Add Shop Branch'),
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _addShop(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            SectionTitle(tr('Security & Administration')),
             Card(
               elevation: 0,
               color: theme.colorScheme.surfaceContainerLow,
@@ -248,20 +443,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.lock_outline_rounded),
-                    title: const Text('Change password'),
+                    title: Text(tr('Change password')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => _changePassword(context),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.open_in_browser_rounded),
-                    title: const Text('Team, shops, VAT and receipt settings'),
-                    subtitle: const Text('These are on teenti.com'),
-                    trailing: const Icon(Icons.launch_rounded, size: 18),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      openUrl(webSignInUrl);
-                    },
                   ),
                   const Divider(height: 1),
                   ListTile(
@@ -270,7 +454,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: theme.colorScheme.error,
                     ),
                     title: Text(
-                      'Sign out',
+                      tr('Sign out'),
                       style: TextStyle(
                         color: theme.colorScheme.error,
                         fontWeight: FontWeight.bold,

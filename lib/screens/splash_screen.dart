@@ -59,8 +59,8 @@ class _SplashScreenState extends State<SplashScreen> {
         backgroundColor: AppTheme.brand,
         body: LayoutBuilder(
           builder: (context, box) {
-            // Well-proportioned layout scaling with screen size
-            final w = box.maxWidth;
+            // Clamped layout scaling gracefully on phones, tablets & desktop windows
+            final w = box.maxWidth.clamp(280.0, 500.0);
             final logoWidth = w * 0.32;
 
             return Align(
@@ -86,14 +86,15 @@ class _SplashScreenState extends State<SplashScreen> {
                       height: 1.1,
                     ),
                   ),
-                  SizedBox(height: w * 0.02),
+                  SizedBox(height: w * 0.025),
                   Text(
                     'Hema la biashara yako',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: w * 0.034,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.5,
+                      color: Colors.white,
+                      fontSize: (w * 0.042).clamp(14.0, 22.0),
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.4,
                       height: 1.2,
                     ),
                   ),

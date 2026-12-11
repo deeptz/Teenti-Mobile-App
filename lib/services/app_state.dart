@@ -195,6 +195,10 @@ class AppState extends ChangeNotifier {
     await loadProducts();
   }
 
+  Future<void> addShop(String name) async {
+    await refreshMe();
+  }
+
   // ------------------------------------------------------------- products
 
   /// Loads the catalogue for the current shop (no paging). Call it when the
