@@ -5,7 +5,6 @@ import '../core/i18n.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 
-/// App Settings: Theme mode, Language switcher, Shops Management, Password Change & Sign Out.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -268,7 +267,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final me = appState.me;
-    final currentShop = appState.currentShop;
 
     return ListenableBuilder(
       listenable: appState,
@@ -368,70 +366,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             if (me != null) ...[
-              SectionTitle(tr('Shops & Locations')),
               Card(
                 elevation: 0,
                 color: theme.colorScheme.surfaceContainerLow,
-                child: Column(
-                  children: [
-                    for (final s in me.shops) ...[
-                      ListTile(
-                        leading: Icon(
-                          currentShop?.id == s.id
-                              ? Icons.check_circle_rounded
-                              : Icons.storefront_rounded,
-                          color: currentShop?.id == s.id
-                              ? theme.colorScheme.primary
-                              : Colors.grey,
-                        ),
-                        title: Text(
-                          s.name,
-                          style: TextStyle(
-                            fontWeight: currentShop?.id == s.id
-                                ? FontWeight.bold
-                                : FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          (s.location ?? '').isNotEmpty
-                              ? s.location!
-                              : (appState.language == 'sw'
-                                  ? 'Duka la biashara'
-                                  : 'Shop branch'),
-                        ),
-                        trailing: currentShop?.id == s.id
-                            ? Pill(tr('Active Shop'))
-                            : null,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          appState.selectShop(s);
-                          toast(
-                            context,
-                            appState.language == 'sw'
-                                ? 'Umechagua duka la ${s.name}'
-                                : 'Selected ${s.name}',
-                          );
-                        },
-                      ),
-                      if (s != me.shops.last) const Divider(height: 1),
-                    ],
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.add_business_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      title: Text(
-                        tr('Add Shop Branch'),
-                        style: TextStyle(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _addShop(context),
+                margin: const EdgeInsets.only(top: 8),
+                child: ListTile(
+                  leading: Icon(
+                    Icons.add_business_rounded,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: Text(
+                    tr('Add Shop Branch'),
+                    style: TextStyle(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ],
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _addShop(context),
                 ),
               ),
             ],

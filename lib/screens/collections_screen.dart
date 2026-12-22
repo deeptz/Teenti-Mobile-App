@@ -131,7 +131,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Balance (received after Teenti fees)',
+                    'Balance',
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.colorScheme.onPrimaryContainer

@@ -21,15 +21,9 @@ class _Dest {
   final IconData icon;
   final Widget page;
 
-  /// Shows the shop picker in the app bar (for people who can pick a shop).
   final bool usesShop;
 }
 
-/// The main screen. Its menu is built from the person's `permissions`, not
-/// from the role name, so new roles work without an app update.
-///
-/// Home screen: has `sell` -> Till; has `reports.view` -> Dashboard;
-/// reordered and with a top-right profile avatar button.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -158,14 +152,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
                       b.vatRegistered ? 'VAT-registered' : 'Not VAT-registered',
                     ].join(' · ')),
-                  ),
-                ),
-                const SectionTitle('Shops & Multi-Shop Tracking'),
-                Text(
-                  'Teenti tracks sales, stock, and profit across all your branches.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 10),

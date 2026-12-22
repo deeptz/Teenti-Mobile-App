@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/i18n.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -11,11 +13,6 @@ import 'charge_screen.dart';
 import 'payment_wait_screen.dart';
 
 enum TillViewMode { cart, catalog }
-
-/// The till: product grid, selected items cart and Complete Sale (Charge).
-///
-/// Totals, VAT and change are worked out by the server on the Charge screen,
-/// so the cart here only shows quantities.
 class TillScreen extends StatefulWidget {
   const TillScreen({super.key});
 
@@ -131,7 +128,7 @@ class _TillScreenState extends State<TillScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
+                      child: Text(tr('Cancel')),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -141,7 +138,7 @@ class _TillScreenState extends State<TillScreen> {
                         HapticFeedback.selectionClick();
                         Navigator.pop(ctx, true);
                       },
-                      child: const Text('Save'),
+                      child: Text(tr('Save')),
                     ),
                   ),
                 ],
@@ -268,7 +265,7 @@ class _TillScreenState extends State<TillScreen> {
                   }
                 },
                 decoration: InputDecoration(
-                  hintText: 'Search name or SKU to add items',
+                  hintText: tr('Search name or SKU to add items'),
                   prefixIcon: const Icon(Icons.search_rounded),
                   isDense: true,
                   suffixIcon: _search.text.isNotEmpty
@@ -302,13 +299,14 @@ class _TillScreenState extends State<TillScreen> {
                           ButtonSegment<TillViewMode>(
                             value: TillViewMode.cart,
                             label: Text(
-                                'Selected Items (${appState.cart.length})'),
+                              '${tr('Selected Items')} (${appState.cart.length})',
+                            ),
                             icon: const Icon(Icons.shopping_cart_rounded),
                           ),
                           ButtonSegment<TillViewMode>(
                             value: TillViewMode.catalog,
-                            label: const Text('Browse Catalog'),
-                            icon: const Icon(Icons.grid_view_rounded),
+                            label: Text(tr('Browse Catalog')),
+                            icon: Icon(Icons.grid_view_rounded),
                           ),
                         ],
                         selected: {_viewMode},
@@ -361,7 +359,7 @@ class _TillScreenState extends State<TillScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'SELECTED ITEMS CART',
+                      tr('SELECTED ITEMS CART'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -377,7 +375,7 @@ class _TillScreenState extends State<TillScreen> {
                     setState(() => _viewMode = TillViewMode.catalog);
                   },
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Add More Items'),
+                  label: Text(tr('Add More Items')),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: const Size(40, 36),
@@ -545,7 +543,7 @@ class _TillScreenState extends State<TillScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        out ? 'Out' : 'Low',
+                        out ? tr('Out') : tr('Low'),
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -557,7 +555,7 @@ class _TillScreenState extends State<TillScreen> {
               ),
               const SizedBox(height: 2),
               Text(
-                out ? 'Out of stock' : '${qtyText(p.stock)} ${p.unit}',
+                out ? tr('Out of stock') : '${qtyText(p.stock)} ${p.unit}',
                 style: TextStyle(
                   fontSize: 11,
                   color: color ?? scheme.onSurfaceVariant,
@@ -583,52 +581,130 @@ class _TillScreenState extends State<TillScreen> {
         border: Border(top: BorderSide(color: Colors.grey.shade200)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             if (hasItems) ...[
-              OutlinedButton(
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  appState.clearCart();
-                },
-                child: const Text('Clear'),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: hasItems ? _charge : null,
-                icon: hasItems
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+              InkWell(
+                onTap: _charge,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.brand.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                        color: AppTheme.brand.withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.payments_rounded,
+                        color: AppTheme.brand,
+                        size: 22,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
                         child: Text(
-                          qtyText(totalQty),
+                          appState.language == 'sw'
+                              ? 'Bofya hapa kuchagua njia ya malipo (Taslimu / Mtandao wa simu) →'
+                              : 'Tap here to select payment method (Cash / Mobile Money) →',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
+                            color: AppTheme.brand,
                           ),
                         ),
-                      )
-                    : const Icon(Icons.shopping_cart_outlined),
-                label: Text(
-                  hasItems
-                      ? 'Complete Sale · ${cart.length} ${cart.length == 1 ? 'item' : 'items'}'
-                      : 'Complete Sale (Select items)',
+                      ),
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 14,
+                        color: AppTheme.brand,
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ] else ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.touch_app_outlined,
+                      size: 16,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      appState.language == 'sw'
+                          ? 'Chagua bidhaa juu kuanza mauzo'
+                          : 'Tap any product above to start a sale',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            Row(
+              children: [
+                if (hasItems) ...[
+                  OutlinedButton(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      appState.clearCart();
+                    },
+                    child: Text(tr('Clear')),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: hasItems ? _charge : null,
+                    icon: hasItems
+                        ? Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              qtyText(totalQty),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.touch_app_rounded),
+                    label: Text(
+                      hasItems
+                          ? (appState.language == 'sw'
+                              ? 'Lipa (Taslimu / Mtandao wa simu / Kadi) →'
+                              : 'Proceed to Payment (Cash / Mobile Money) →')
+                          : (appState.language == 'sw'
+                              ? 'Chagua bidhaa kwanza'
+                              : 'Select items to proceed'),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

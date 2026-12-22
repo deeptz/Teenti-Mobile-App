@@ -5,8 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
 
-/// Teenti splash: orange background, white tent-arrow logo, wordmark, slogan.
-/// Shows for [duration], then transitions to [next] (your sign-in / home switcher).
 class SplashScreen extends StatefulWidget {
   const SplashScreen({
     super.key,
@@ -34,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionDuration: const Duration(milliseconds: 500),
         pageBuilder: (context, animation, secondaryAnimation) => widget.next,
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
             FadeTransition(opacity: animation, child: child),
@@ -57,59 +55,52 @@ class _SplashScreenState extends State<SplashScreen> {
       ),
       child: Scaffold(
         backgroundColor: AppTheme.brand,
-        body: LayoutBuilder(
-          builder: (context, box) {
-            // Clamped layout scaling gracefully on phones, tablets & desktop windows
-            final w = box.maxWidth.clamp(280.0, 500.0);
-            final logoWidth = w * 0.32;
-
-            return Align(
-              alignment: const Alignment(0, -0.04),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CustomPaint(
-                    size: Size(
-                      logoWidth,
-                      logoWidth * _TentArrowPainter.aspect,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CustomPaint(
+                      size: const Size(140, 140 * _TentArrowPainter.aspect),
+                      painter: const _TentArrowPainter(Colors.white),
                     ),
-                    painter: const _TentArrowPainter(Colors.white),
-                  ),
-                  SizedBox(height: w * 0.045),
-                  Text(
-                    'Teenti',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: w * 0.11,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.5,
-                      height: 1.1,
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Teenti',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 48,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.5,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: w * 0.025),
-                  Text(
-                    'Hema la biashara yako',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: (w * 0.042).clamp(14.0, 22.0),
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.4,
-                      height: 1.2,
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Hema la biashara yako',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The Teenti logo: an arrow rising out of a tent. Drawn as a vector, so no
-/// image file is needed and it stays sharp at any size.
 class _TentArrowPainter extends CustomPainter {
   const _TentArrowPainter(this.color);
 
