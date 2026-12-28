@@ -181,6 +181,8 @@ class AppState extends ChangeNotifier {
     noticeCode = null;
     packagePopupDue = true;
     _applyMe(result.me);
+    // Close sign-up / "Check your email" if they are open.
+    navigatorKey.currentState?.popUntil((r) => r.isFirst);
     notifyListeners();
   }
 

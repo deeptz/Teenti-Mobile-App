@@ -161,6 +161,29 @@ class TeentiPackage {
       endsAt != null && (isFree || isGrace || isDueSoon(now));
 }
 
+/// A package to choose at sign-up (GET /packages). Prices and limits always
+/// come from the server.
+class PackageOffer {
+  PackageOffer.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']) ?? '',
+        name = _s(j['name']) ?? '',
+        pricePerMonth = _d(j['price_per_month']),
+        currency = _s(j['currency']) ?? 'TZS',
+        shops = _i(j['shops']),
+        logins = _i(j['logins']),
+        description = _s(j['description']) ?? '';
+
+  final String id;
+  final String name;
+  final double pricePerMonth;
+  final String currency;
+  final int shops;
+
+  /// Includes the owner.
+  final int logins;
+  final String description;
+}
+
 /// Everything `GET /me` returns (and the sign-in response, minus the token).
 class Me {
   Me.fromJson(Map<String, dynamic> j)

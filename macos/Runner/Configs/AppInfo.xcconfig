@@ -8,7 +8,7 @@
 PRODUCT_NAME = teenti_app
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.teenti.teentiApp
+PRODUCT_BUNDLE_IDENTIFIER = com.teenti.com
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.teenti. All rights reserved.

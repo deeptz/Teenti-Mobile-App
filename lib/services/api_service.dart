@@ -7,6 +7,14 @@ class LoginResult {
   final Me me;
 }
 
+class SignUpResult {
+  const SignUpResult(this.confirmationRequired, this.message);
+
+  /// False: the owner can sign in straight away.
+  final bool confirmationRequired;
+  final String message;
+}
+
 class SalesPage {
   const SalesPage(this.items, this.nextBefore);
   final List<SaleSummary> items;
@@ -35,6 +43,46 @@ class ApiService {
   final ApiClient client;
 
   // ------------------------------------------------------------ account
+
+  /// GET /packages (no token needed).
+  Future<List<PackageOffer>> packages() async =>
+      _list(await client.get('/packages')).map(PackageOffer.fromJson).toList();
+
+  /// POST /auth/sign-up. Creates a business and its owner; there is no token
+  /// in the reply. Only call it when the owner has ticked the Terms box.
+  Future<SignUpResult> signUp({
+    required String businessName,
+    required String name,
+    required String email,
+    required String password,
+    required String package,
+    String shopName = '',
+    String shopLocation = '',
+  }) async {
+    final d = _obj(await client.post('/auth/sign-up', auth: false, body: {
+      'business_name': businessName,
+      'name': name,
+      'email': email,
+      'password': password,
+      'package': package,
+      if (shopName.isNotEmpty) 'shop_name': shopName,
+      if (shopLocation.isNotEmpty) 'shop_location': shopLocation,
+      'accept_terms': true,
+    }));
+    return SignUpResult(
+      d['email_confirmation_required'] != false,
+      d['message']?.toString() ??
+          'We sent a link to $email. Open it to confirm your email, then sign in.',
+    );
+  }
+
+  /// POST /auth/resend-confirmation. Returns the message to show as it is.
+  Future<String> resendConfirmation(String email) async {
+    final r = await client.post('/auth/resend-confirmation',
+        auth: false, body: {'email': email});
+    return _obj(r)['message']?.toString() ??
+        "If that email has an account waiting to be confirmed, we've sent a new link.";
+  }
 
   /// POST /auth/login
   Future<LoginResult> login(
