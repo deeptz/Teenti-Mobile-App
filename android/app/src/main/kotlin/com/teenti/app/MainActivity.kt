@@ -1,4 +1,4 @@
-package com.teenti.com
+package com.teenti.app
 
 import io.flutter.embedding.android.FlutterActivity
 
