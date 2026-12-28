@@ -111,7 +111,8 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     if (_error != null && _balance == null) {
       return ErrorView(message: _error!, onRetry: _load);
     }
-    final me = appState.me!;
+    final me = appState.me;
+    if (me == null) return const SizedBox.shrink(); // signing out
     final b = _balance ?? <String, dynamic>{};
     final today = jmap(b['today']);
     final month = jmap(b['month']);

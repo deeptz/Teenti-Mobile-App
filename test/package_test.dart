@@ -1,0 +1,319 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:teenti_app/main.dart';
+import 'package:teenti_app/models/models.dart';
+import 'package:teenti_app/screens/charge_screen.dart';
+import 'package:teenti_app/screens/package_screen.dart';
+import 'package:teenti_app/screens/payment_wait_screen.dart';
+import 'package:teenti_app/services/app_state.dart';
+import 'package:teenti_app/widgets/package_widgets.dart';
+
+const unpaidMessage = 'Server says the package is not paid.';
+
+// What the fake server answers. Reset in setUp.
+late String role;
+late List<String> permissions;
+late Map<String, dynamic>? package;
+late bool paid;
+late List<String> saleKeys;
+late int paymentPolls;
+
+Map<String, dynamic> pkg(String status, {int endsInDays = 30}) => {
+      'id': 'business',
+      'name': 'Business',
+      'status': status,
+      'ends_at': DateTime.now()
+          .toUtc()
+          .add(Duration(days: endsInDays))
+          .toIso8601String(),
+      'access_until': DateTime.now()
+          .toUtc()
+          .add(Duration(days: endsInDays + 30))
+          .toIso8601String(),
+    };
+
+Map<String, dynamic> meJson() => {
+      'user': {
+        'id': 1,
+        'name': 'Neema',
+        'email': 'neema@example.com',
+        'role': role,
+        'role_label': role,
+      },
+      'permissions': permissions,
+      'business': {'name': 'Test Shop'},
+      'package': package,
+      'shops': [
+        {'id': 1, 'name': 'Main Shop'}
+      ],
+      'payment_methods': [
+        {'value': 'cash', 'label': 'Cash'}
+      ],
+      'mobile_money': {'enabled': false},
+    };
+
+final productJson = {
+  'id': 2,
+  'name': 'Sukari 1kg',
+  'unit': 'pcs',
+  'selling_price': 3200,
+  'stock': 10,
+  'stock_status': 'in_stock',
+};
+
+Future<http.Response> server(http.Request r) async {
+  http.Response ok(Object? data) =>
+      http.Response(jsonEncode({'data': data}), 200);
+  final path = r.url.path.replaceFirst('/api/mobile/v1', '');
+  if (path == '/me') return ok(meJson());
+  if (path == '/auth/login') return ok({'token': 'tmob_x', ...meJson()});
+  if (path == '/auth/logout') return ok({'signed_out': true});
+  if (path == '/sales') saleKeys.add(r.headers['Idempotency-Key'] ?? '');
+  if (path == '/payments/pay_1') paymentPolls++;
+  if (!paid) {
+    return http.Response(
+        jsonEncode({
+          'error': {'code': 'package_unpaid', 'message': unpaidMessage}
+        }),
+        402);
+  }
+  if (path == '/products') return ok([productJson]);
+  if (path == '/sales/quote') {
+    return ok({'items': [], 'subtotal': 3200, 'vat_total': 0, 'total': 3200});
+  }
+  if (path == '/payments/pay_1') {
+    return ok({'id': 'pay_1', 'status': 'pending', 'amount': 3200});
+  }
+  if (path == '/payments') return ok([]);
+  return http.Response(
+      jsonEncode({
+        'error': {'code': 'server_error', 'message': 'Not in the fake server.'}
+      }),
+      500);
+}
+
+void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    // The app's own client is made on first use: make it here, with the fake.
+    http.runWithClient(() => appState, () => MockClient(server));
+  });
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    role = 'owner';
+    permissions = ['sell', 'sales.view', 'collections.view'];
+    package = pkg('active');
+    paid = true;
+    saleKeys = [];
+    paymentPolls = 0;
+  });
+
+  Future<void> start(WidgetTester t) async {
+    appState.starting = false;
+    await t.pumpWidget(const TeentiApp());
+    await appState.signIn('neema@example.com', 'secret');
+    await t.pumpAndSettle();
+  }
+
+  Future<void> finish(WidgetTester t) async {
+    await appState.signOut();
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox());
+  }
+
+  group('warnings', () {
+    final now = DateTime.utc(2027, 1, 10);
+    TeentiPackage p(String status, {String? ends = '2027-01-28T09:00:00Z'}) =>
+        TeentiPackage.fromJson({
+          'status': status,
+          'ends_at': ends,
+          'access_until': '2027-02-27T09:00:00Z',
+        });
+
+    test('active: only in the last 7 days', () {
+      expect(packageWarning(p('active'), now), isNull);
+      expect(packageWarning(p('active'), DateTime.utc(2027, 1, 22)),
+          'Your package is due on 28 Jan 2027.');
+    });
+    test('free and grace', () {
+      expect(packageWarning(p('free'), now), contains('until 28 Jan 2027'));
+      expect(packageWarning(p('grace'), now),
+          'Your package was due on 28 Jan 2027. Renew before 27 Feb 2027.');
+    });
+    test('an unknown status is like active', () {
+      expect(p('something_new').isBlocked, isFalse);
+      expect(packageWarning(p('something_new'), now), isNull);
+    });
+    test('dates are in Tanzania time', () {
+      expect(packageWarning(p('free', ends: '2027-01-28T22:00:00Z'), now),
+          contains('29 Jan 2027'));
+    });
+  });
+
+  testWidgets('owner sees Pay now; Try again opens the app after paying',
+      (t) async {
+    package = pkg('ended', endsInDays: -31);
+    paid = false;
+    await start(t);
+    expect(find.byType(PackageScreen), findsOneWidget);
+    expect(find.text(unpaidMessage), findsOneWidget);
+    expect(find.text('Pay now'), findsOneWidget);
+    expect(find.text('Open Collections'), findsOneWidget);
+
+    // The phone's back button doesn't get past it.
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(PackageScreen), findsOneWidget);
+
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('The package is still not paid.'), findsOneWidget);
+
+    package = pkg('active');
+    paid = true;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.byType(PackageScreen), findsNothing);
+    expect(appState.client.token, 'tmob_x');
+    expect(find.text('Sukari 1kg'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('staff get no Pay now, and unpaid has no Collections', (t) async {
+    role = 'manager';
+    package = pkg('unpaid');
+    paid = false;
+    await start(t);
+    expect(find.byType(PackageScreen), findsOneWidget);
+    expect(find.text('Pay now'), findsNothing);
+    expect(find.text('Open Collections'), findsNothing);
+    await t.tap(find.text('Sign out'));
+    await t.pumpAndSettle();
+    expect(find.byType(PackageScreen), findsNothing);
+    expect(appState.signedIn, isFalse);
+    await finish(t);
+  });
+
+  testWidgets('grace: pop-up and bar for the owner only', (t) async {
+    package = pkg('grace', endsInDays: -3);
+    await start(t);
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await t.tap(find.text('Later'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Your package was due on'), findsOneWidget);
+    await finish(t);
+
+    role = 'manager';
+    await start(t);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Your package was due on'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('no package: nothing is shown', (t) async {
+    package = null;
+    await start(t);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Pay now'), findsNothing);
+    expect(find.byType(PackageScreen), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('402 during a sale keeps the cart and the Idempotency-Key',
+      (t) async {
+    await start(t);
+    appState.addToCart(appState.products.first);
+    navigatorKey.currentState!
+        .push(MaterialPageRoute<void>(builder: (_) => const ChargeScreen()));
+    await t.pumpAndSettle();
+    final charge = find.descendant(
+        of: find.byType(ChargeScreen), matching: find.byType(FilledButton));
+
+    package = pkg('ended', endsInDays: -31);
+    paid = false;
+    await t.tap(charge.last);
+    await t.pumpAndSettle();
+    expect(find.byType(PackageScreen), findsOneWidget);
+    expect(find.text(unpaidMessage), findsOneWidget); // no toast as well
+    expect(appState.cart, hasLength(1));
+
+    package = pkg('active');
+    paid = true;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.byType(ChargeScreen), findsOneWidget);
+    expect(appState.cart, hasLength(1));
+
+    await t.tap(charge.last);
+    await t.pumpAndSettle();
+    expect(saleKeys, hasLength(2));
+    expect(saleKeys.first, isNotEmpty);
+    expect(saleKeys[1], saleKeys[0]);
+    await finish(t);
+  });
+
+  testWidgets('402 while waiting for a payment stops polling, never "failed"',
+      (t) async {
+    await start(t);
+    navigatorKey.currentState!.push(MaterialPageRoute<void>(
+        builder: (_) => PaymentWaitScreen(
+            payment: Payment.fromJson(
+                {'id': 'pay_1', 'status': 'pending', 'amount': 3200}))));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+
+    package = pkg('ended', endsInDays: -31);
+    paid = false;
+    await t.pump(const Duration(seconds: 4));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(PackageScreen), findsOneWidget);
+    final polls = paymentPolls;
+    await t.pump(const Duration(seconds: 20));
+    expect(paymentPolls, polls);
+    expect(find.text('Payment failed', skipOffstage: false), findsNothing);
+
+    package = pkg('active');
+    paid = true;
+    await t.tap(find.text('Try again'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 5));
+    expect(find.byType(PaymentWaitScreen), findsOneWidget);
+    expect(paymentPolls, greaterThan(polls));
+    await finish(t);
+  });
+
+  for (final lang in ['en', 'sw']) {
+    testWidgets('settings on a small phone: account and package ($lang)',
+        (t) async {
+      t.view.physicalSize = const Size(360, 720);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      addTearDown(() => appState.setLanguage('en'));
+      appState.setLanguage(lang);
+      package = pkg('active', endsInDays: 3); // the bar shows as well
+      permissions = [...permissions, 'shops.edit'];
+      await start(t);
+      await t.tap(find.byIcon(Icons.settings_rounded).last);
+      await t.pumpAndSettle();
+      expect(find.textContaining('neema@example.com'), findsOneWidget);
+      expect(find.byType(PackageCard), findsOneWidget);
+      expect(find.text(lang == 'sw' ? 'Lipa sasa' : 'Pay now'), findsOneWidget);
+      await t.drag(find.byType(ListView), const Offset(0, -900));
+      await t.pumpAndSettle();
+      await finish(t);
+
+      package = pkg('ended', endsInDays: -40);
+      paid = false;
+      await start(t);
+      expect(find.byType(PackageScreen), findsOneWidget);
+      await finish(t);
+    });
+  }
+}

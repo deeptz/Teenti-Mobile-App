@@ -19,6 +19,7 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 class AppState extends ChangeNotifier {
   AppState(this.api, this.client) {
     client.onUnauthenticated = _tokenRejected;
+    client.onPackageUnpaid = _packageUnpaid;
   }
 
   final ApiService api;
@@ -36,6 +37,16 @@ class AppState extends ChangeNotifier {
 
   Me? me;
   Shop? currentShop;
+
+  /// True while the business's package isn't paid: the package screen covers
+  /// the app. The person stays signed in and the cart is kept.
+  bool packageBlocked = false;
+
+  /// The server's message from the last 402 (null before the first one).
+  String? packageMessage;
+
+  /// Set at sign-in: the owner's package pop-up shows once per sign-in.
+  bool packagePopupDue = false;
 
   ThemeMode themeMode = ThemeMode.light;
   String language = 'en'; // 'en' or 'sw'
@@ -84,8 +95,7 @@ class AppState extends ChangeNotifier {
     }
     client.token = saved;
     try {
-      me = await api.me();
-      _pickShop();
+      _applyMe(await api.me());
     } on ApiException catch (e) {
       if (e.isOffline) {
         // Keep the token: the person is probably just out of signal.
@@ -106,10 +116,56 @@ class AppState extends ChangeNotifier {
   /// Refreshes GET /me quietly (for example when the app comes back to the
   /// front), so changes made on the website are picked up.
   Future<void> refreshMe() async {
-    if (me == null) return;
     try {
-      me = await api.me();
-      _pickShop();
+      await _reloadMe();
+    } catch (_) {}
+  }
+
+  /// "Try again" on the package screen. Returns true when access is back.
+  /// Throws an [ApiException] if Teenti couldn't be reached.
+  Future<bool> recheckPackage() async {
+    await _reloadMe();
+    return !packageBlocked;
+  }
+
+  Future<void> _reloadMe() async {
+    final token = client.token;
+    if (me == null || token == null) return;
+    final fresh = await api.me();
+    if (client.token != token) return; // signed out in the meantime
+    final wasBlocked = packageBlocked;
+    _applyMe(fresh);
+    notifyListeners();
+    if (wasBlocked && !packageBlocked) unawaited(loadProducts());
+  }
+
+  /// Takes over a new GET /me (or sign-in) answer.
+  void _applyMe(Me fresh) {
+    me = fresh;
+    packageBlocked = fresh.package?.isBlocked ?? false;
+    if (!packageBlocked) packageMessage = null;
+    _pickShop();
+  }
+
+  /// Any call answered 402. Access can stop while the app is open.
+  void _packageUnpaid(String message) {
+    if (me == null) return;
+    packageMessage = message;
+    if (packageBlocked) return;
+    packageBlocked = true;
+    notifyListeners();
+    unawaited(_updatePackageStatus());
+  }
+
+  /// After a 402, gets the new status (`ended` keeps Collections open,
+  /// `unpaid` doesn't). It never opens the app again by itself: the server
+  /// has just said no, so that waits for "Try again".
+  Future<void> _updatePackageStatus() async {
+    final token = client.token;
+    try {
+      final fresh = await api.me();
+      if (client.token != token || !packageBlocked) return;
+      me = fresh;
       notifyListeners();
     } catch (_) {}
   }
@@ -121,10 +177,10 @@ class AppState extends ChangeNotifier {
     await api.login(email, password, 'Teenti app on ${Platform.operatingSystem}');
     client.token = result.token;
     await client.tokens.write(result.token);
-    me = result.me;
     notice = null;
     noticeCode = null;
-    _pickShop();
+    packagePopupDue = true;
+    _applyMe(result.me);
     notifyListeners();
   }
 
@@ -159,6 +215,9 @@ class AppState extends ChangeNotifier {
     client.token = null;
     me = null;
     currentShop = null;
+    packageBlocked = false;
+    packageMessage = null;
+    packagePopupDue = false;
     products = [];
     productsError = null;
     cart.clear();
@@ -195,17 +254,13 @@ class AppState extends ChangeNotifier {
     await loadProducts();
   }
 
-  Future<void> addShop(String name) async {
-    await refreshMe();
-  }
-
   // ------------------------------------------------------------- products
 
   /// Loads the catalogue for the current shop (no paging). Call it when the
   /// till opens and after each sale.
   Future<void> loadProducts() async {
     final shop = currentShop;
-    if (shop == null) return;
+    if (shop == null || packageBlocked) return;
     if (!(can('sell') || can('products.edit') || can('stock.edit'))) return;
 
     productsLoading = true;

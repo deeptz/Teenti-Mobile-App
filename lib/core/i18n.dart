@@ -32,6 +32,55 @@ class Tr {
     'Change password': {'en': 'Change password', 'sw': 'Badilisha Nenosiri'},
     'Sign out': {'en': 'Sign out', 'sw': 'Toka kwenye Akaunti'},
 
+    'My account': {'en': 'My account', 'sw': 'Akaunti Yangu'},
+
+    // Teenti package
+    'Teenti package': {'en': 'Teenti package', 'sw': 'Kifurushi cha Teenti'},
+    'Pay now': {'en': 'Pay now', 'sw': 'Lipa sasa'},
+    'Later': {'en': 'Later', 'sw': 'Baadaye'},
+    'Try again': {'en': 'Try again', 'sw': 'Jaribu tena'},
+    'View packages and prices': {
+      'en': 'View packages and prices',
+      'sw': 'Tazama vifurushi na bei'
+    },
+    'Opens teenti.com': {
+      'en': 'Opens teenti.com',
+      'sw': 'Inafungua teenti.com'
+    },
+    'No package chosen': {
+      'en': 'No package chosen',
+      'sw': 'Hakuna kifurushi kilichochaguliwa'
+    },
+    'Active': {'en': 'Active', 'sw': 'Kinatumika'},
+    'Free month': {'en': 'Free month', 'sw': 'Mwezi wa bure'},
+    'Overdue': {'en': 'Overdue', 'sw': 'Kimechelewa'},
+    'Ended': {'en': 'Ended', 'sw': 'Kimeisha'},
+    'Not paid': {'en': 'Not paid', 'sw': 'Hakijalipiwa'},
+    'Your package has ended': {
+      'en': 'Your package has ended',
+      'sw': 'Kifurushi chako kimeisha'
+    },
+    'Package not paid': {
+      'en': 'Package not paid',
+      'sw': 'Kifurushi hakijalipiwa'
+    },
+    'Nothing has been deleted. Everything opens again as soon as the package is paid.':
+        {
+      'en':
+          'Nothing has been deleted. Everything opens again as soon as the package is paid.',
+      'sw':
+          'Hakuna kilichofutwa. Kila kitu kitafunguka tena mara kifurushi kikilipiwa.'
+    },
+    'The package is still not paid.': {
+      'en': 'The package is still not paid.',
+      'sw': 'Kifurushi bado hakijalipiwa.'
+    },
+    'Open Collections': {'en': 'Open Collections', 'sw': 'Fungua Makusanyo'},
+    'Could not open the browser. Go to teenti.com.': {
+      'en': 'Could not open the browser. Go to teenti.com.',
+      'sw': 'Imeshindwa kufungua kivinjari. Nenda teenti.com.'
+    },
+
     // Shops
     'Shops & Locations': {'en': 'Shops & Locations', 'sw': 'Maduka na Maeneo'},
     'Shops & Multi-Shop Tracking': {

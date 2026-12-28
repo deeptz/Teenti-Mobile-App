@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
-import 'screens/home_shell_screen.dart';
+import 'screens/package_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'services/app_state.dart';
 import 'widgets/common.dart';
@@ -54,7 +54,7 @@ class AuthGate extends StatelessWidget {
             ),
           );
         }
-        return appState.signedIn ? const HomeShell() : const SignInScreen();
+        return appState.signedIn ? const PackageGate() : const SignInScreen();
       },
     );
   }

@@ -49,15 +49,21 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
     _timer = Timer.periodic(const Duration(seconds: 4), (_) => _poll());
   }
 
-  /// "succeeded" with no sale_id yet means the sale is still being written:
-  /// keep polling until sale_id is set.
-  bool get _waiting =>
-      _p.isPending || (_p.isSucceeded && _p.saleId == null);
+  /// "succeeded" with no sale_id yet means the sale is still being written.
+  /// With a sale_id, the receipt is being opened. Neither is a failure.
+  bool get _waiting => _p.isPending || _p.isSucceeded;
 
   Future<void> _poll() async {
-    if (_polling || !mounted || !_waiting) return;
+    // While the package screen is up, don't ask. The payment may still go
+    // through, so carry on by itself when access is back.
+    if (_polling || !mounted || !_waiting || appState.packageBlocked) return;
     _polling = true;
     try {
+      if (_p.isSucceeded && _p.saleId != null) {
+        // Paid, but the receipt couldn't be loaded last time.
+        await _openReceipt(_p.saleId!);
+        return;
+      }
       final p = await api.payment(_p.id);
       if (!mounted) return;
       setState(() => _p = p);
@@ -67,7 +73,8 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
         _timer?.cancel();
       }
     } on ApiException catch (_) {
-      // No signal for a moment: try again on the next poll.
+      // No signal for a moment, or the package isn't paid. Neither says
+      // anything about the payment: carry on with a later poll.
     } finally {
       _polling = false;
     }

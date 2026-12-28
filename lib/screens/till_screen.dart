@@ -595,6 +595,8 @@ class _TillScreenState extends State<TillScreen> {
           children: [
             if (hasItems) ...[
               OutlinedButton(
+                // The theme's buttons are full width, which a Row can't lay out.
+                style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
                 onPressed: () {
                   HapticFeedback.mediumImpact();
                   appState.clearCart();

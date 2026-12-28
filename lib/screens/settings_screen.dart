@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/i18n.dart';
+import '../core/links.dart';
+import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/package_widgets.dart';
 
-/// App Settings: Theme mode, Language switcher, Shops Management, Password Change & Sign Out.
+/// Settings: who is signed in, the Teenti package (owner), theme, language,
+/// shops, change password and sign out.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -14,122 +18,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  Future<void> _addShop(BuildContext context) async {
-    HapticFeedback.selectionClick();
-    final name = TextEditingController();
-    final location = TextEditingController();
-    String? error;
-    var busy = false;
-
-    await showAppBottomSheet<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                tr('Add Shop Branch'),
-                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: name,
-                autofocus: true,
-                decoration: InputDecoration(
-                  labelText: tr('Shop Name'),
-                  hintText: 'e.g. Mwenge Branch',
-                  prefixIcon: const Icon(Icons.storefront_rounded),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: location,
-                decoration: InputDecoration(
-                  labelText: tr('Location (optional)'),
-                  hintText: 'e.g. Dar es Salaam',
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  error!,
-                  style: TextStyle(
-                    color: Theme.of(ctx).colorScheme.error,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: busy ? null : () => Navigator.pop(ctx),
-                      child: Text(tr('Cancel')),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: busy
-                          ? null
-                          : () async {
-                              if (name.text.trim().isEmpty) {
-                                setLocal(() => error =
-                                    appState.language == 'sw'
-                                        ? 'Weka jina la duka'
-                                        : 'Enter a shop name.');
-                                return;
-                              }
-                              setLocal(() {
-                                busy = true;
-                                error = null;
-                              });
-                              try {
-                                await appState.addShop(name.text.trim());
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                if (context.mounted) {
-                                  toast(
-                                    context,
-                                    appState.language == 'sw'
-                                        ? 'Duka jipya limeongezwa.'
-                                        : 'New shop added.',
-                                  );
-                                }
-                              } catch (e) {
-                                setLocal(() {
-                                  busy = false;
-                                  error = errorText(e);
-                                });
-                              }
-                            },
-                      child: busy
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(tr('Save')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _changePassword(BuildContext context) async {
     HapticFeedback.selectionClick();
     final current = TextEditingController();
@@ -264,18 +152,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _accountCard(BuildContext context, Me me) {
+    final theme = Theme.of(context);
+    final u = me.user;
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: CircleAvatar(
+          backgroundColor: theme.colorScheme.primary,
+          child: Text(
+            u.name.isNotEmpty ? u.name[0].toUpperCase() : 'T',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        title: Text(
+          u.name,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text([
+          u.email,
+          [me.business.name, ?u.shopName].join(' · '),
+        ].join('\n')),
+        trailing: u.roleLabel.isEmpty ? null : Pill(u.roleLabel),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final me = appState.me;
-    final currentShop = appState.currentShop;
 
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
+        final me = appState.me;
+        final currentShop = appState.currentShop;
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (me != null) ...[
+              SectionTitle(tr('My account')),
+              _accountCard(context, me),
+              if (me.user.isOwner && me.package != null) ...[
+                SectionTitle(tr('Teenti package')),
+                PackageCard(me.package!),
+              ],
+            ],
             SectionTitle(tr('App Preferences')),
             Card(
               elevation: 0,
@@ -415,22 +342,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       if (s != me.shops.last) const Divider(height: 1),
                     ],
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.add_business_rounded,
-                        color: theme.colorScheme.primary,
-                      ),
-                      title: Text(
-                        tr('Add Shop Branch'),
-                        style: TextStyle(
+                    // Shops are added on the website, which applies the
+                    // package's limits.
+                    if (me.can('shops.edit')) ...[
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: Icon(
+                          Icons.add_business_rounded,
                           color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
                         ),
+                        title: Text(
+                          tr('Add Shop Branch'),
+                          style: TextStyle(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        subtitle: Text(tr('Opens teenti.com')),
+                        trailing: const Icon(Icons.launch_rounded, size: 18),
+                        onTap: () => openWebPage(context, webSignInUrl),
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _addShop(context),
-                    ),
+                    ],
                   ],
                 ),
               ),

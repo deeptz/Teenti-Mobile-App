@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
+import '../services/app_state.dart';
 
 /// Shows the server's message as it is (the API writes them for people).
 String errorText(Object e) =>
     e is ApiException ? e.message : 'Something went wrong. Please try again.';
 
 void toast(BuildContext context, String message, {SnackBarAction? action}) {
+  // The package screen already shows this message in full.
+  if (appState.packageBlocked && message == appState.packageMessage) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
