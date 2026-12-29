@@ -19,6 +19,9 @@ class ApiException implements Exception {
 
   bool get isOffline => status == 0;
 
+  /// The business's package isn't paid. The app shows the package screen.
+  bool get isPackageUnpaid => code == 'package_unpaid';
+
   @override
   String toString() => message;
 }
@@ -63,6 +66,10 @@ class ApiClient {
   /// Called when the server says the token is no longer valid (401
   /// `unauthenticated`): clear everything and go to the sign-in screen.
   void Function()? onUnauthenticated;
+
+  /// Called when the business hasn't paid for its Teenti package (402
+  /// `package_unpaid`), from any call. The person stays signed in.
+  void Function(String message)? onPackageUnpaid;
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) =>
       _send('GET', path, query: query);
@@ -168,6 +175,8 @@ class ApiClient {
     if (res.statusCode == 401 && code == 'unauthenticated') {
       onUnauthenticated?.call();
     }
-    throw ApiException(res.statusCode, code, message);
+    final error = ApiException(res.statusCode, code, message);
+    if (error.isPackageUnpaid) onPackageUnpaid?.call(message);
+    throw error;
   }
 }

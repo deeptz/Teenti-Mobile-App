@@ -37,6 +37,10 @@ class AppUser {
   final String role;
   final String roleLabel;
 
+  /// Only for package messages (only the owner can pay). Everything else is
+  /// decided by permissions.
+  bool get isOwner => role == 'owner';
+
   /// Set for shop staff: they only see and sell in this one shop.
   final int? shopId;
   final String? shopName;
@@ -113,6 +117,73 @@ class MobileMoney {
       .label;
 }
 
+/// The business's Teenti package (what it pays Teenti for).
+class TeentiPackage {
+  TeentiPackage.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']),
+        name = _s(j['name']),
+        status = _s(j['status']) ?? '',
+        endsAt = _dt(j['ends_at']),
+        accessUntil = _dt(j['access_until']);
+
+  /// Null (with [name]) when the business hasn't chosen a package yet.
+  final String? id;
+  final String? name;
+
+  /// active, free, grace, ended or unpaid. Anything else is treated like
+  /// active: the server still decides what is allowed.
+  final String status;
+
+  /// When the paid time (or the free month) ends. Null if never paid.
+  final DateTime? endsAt;
+
+  /// When the app stops working if nobody pays. Null if never paid.
+  final DateTime? accessUntil;
+
+  bool get isFree => status == 'free';
+  bool get isGrace => status == 'grace';
+  bool get isEnded => status == 'ended';
+  bool get isUnpaid => status == 'unpaid';
+
+  /// Sales, stock and reports are closed.
+  bool get isBlocked => isEnded || isUnpaid;
+
+  /// Paid, but due within 7 days.
+  bool isDueSoon(DateTime now) =>
+      !isFree &&
+      !isGrace &&
+      !isBlocked &&
+      endsAt != null &&
+      !now.isBefore(endsAt!.subtract(const Duration(days: 7)));
+
+  /// True when the owner should see a warning bar.
+  bool needsWarning(DateTime now) =>
+      endsAt != null && (isFree || isGrace || isDueSoon(now));
+}
+
+/// A package to choose at sign-up (GET /packages). Prices and limits always
+/// come from the server.
+class PackageOffer {
+  PackageOffer.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']) ?? '',
+        name = _s(j['name']) ?? '',
+        pricePerMonth = _d(j['price_per_month']),
+        currency = _s(j['currency']) ?? 'TZS',
+        shops = _i(j['shops']),
+        logins = _i(j['logins']),
+        description = _s(j['description']) ?? '';
+
+  final String id;
+  final String name;
+  final double pricePerMonth;
+  final String currency;
+  final int shops;
+
+  /// Includes the owner.
+  final int logins;
+  final String description;
+}
+
 /// Everything `GET /me` returns (and the sign-in response, minus the token).
 class Me {
   Me.fromJson(Map<String, dynamic> j)
@@ -120,6 +191,9 @@ class Me {
         permissions =
         ((j['permissions'] as List?) ?? const []).map((e) => '$e').toSet(),
         business = Business.fromJson(_m(j['business'])),
+        package = j['package'] is Map
+            ? TeentiPackage.fromJson(_m(j['package']))
+            : null,
         shops = _l(j['shops']).map(Shop.fromJson).toList(),
         paymentMethods =
         _l(j['payment_methods']).map(Option.fromJson).toList(),
@@ -128,6 +202,9 @@ class Me {
   final AppUser user;
   final Set<String> permissions;
   final Business business;
+
+  /// Null when there is nothing to pay: show no warning at all.
+  final TeentiPackage? package;
   final List<Shop> shops;
   final List<Option> paymentMethods;
   final MobileMoney mobileMoney;

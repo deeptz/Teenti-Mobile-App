@@ -43,7 +43,9 @@ class _ChargeScreenState extends State<ChargeScreen> {
   String? _idemKey;
   Timer? _debounce;
 
-  Me get _me => appState.me!;
+  // Kept, because this screen is still drawn for a moment while signing out.
+  late Me _lastMe = appState.me!;
+  Me get _me => _lastMe = appState.me ?? _lastMe;
 
   @override
   void initState() {
@@ -169,8 +171,13 @@ class _ChargeScreenState extends State<ChargeScreen> {
       }
     } on ApiException catch (e) {
       // A definite "no" (4xx): nothing was saved, so use a new key next time.
-      // Connection problems, server errors and 409 keep the same key.
-      if (e.status >= 400 && e.status < 500 && e.status != 409) {
+      // Connection problems, server errors and 409 keep the same key. So does
+      // 402 (package not paid): an earlier try that got no reply may have been
+      // recorded, and the sale is sent again when access is back.
+      if (e.status >= 400 &&
+          e.status < 500 &&
+          e.status != 409 &&
+          !e.isPackageUnpaid) {
         _idemKey = null;
       }
       if (mounted) toast(context, e.message);

@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/package_widgets.dart';
 import 'collections_screen.dart';
 import 'customers_screen.dart';
 import 'products_screen.dart';
@@ -371,12 +372,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ),
             ],
           ),
-          body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: KeyedSubtree(
-              key: ValueKey(d.label),
-              child: d.page,
-            ),
+          body: Column(
+            children: [
+              const PackageBar(),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: KeyedSubtree(
+                    key: ValueKey(d.label),
+                    child: d.page,
+                  ),
+                ),
+              ),
+            ],
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: navBarIndex,

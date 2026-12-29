@@ -21,6 +21,22 @@ String fmtDate(DateTime t) {
   return '${_two(d.day)}/${_two(d.month)}/${d.year}';
 }
 
+const _monthsEn = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+const _monthsSw = [
+  'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', //
+  'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des',
+];
+
+/// "28 Jan 2027" in Tanzania time.
+String fmtDateWords(DateTime t, {String lang = 'en'}) {
+  final d = toTz(t);
+  final months = lang == 'sw' ? _monthsSw : _monthsEn;
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
 /// "2026-12-04" from the date fields of [d] (no time-zone conversion).
 /// This is the format the API wants for `from`, `to` and `date`.
 String apiDate(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';

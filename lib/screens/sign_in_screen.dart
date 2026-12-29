@@ -5,10 +5,12 @@ import '../core/api_client.dart';
 import '../core/links.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
+import 'check_email_screen.dart';
 import 'forgot_password_screen.dart';
+import 'sign_up_screen.dart';
 
 /// People sign in with the same email and password they use on teenti.com.
-/// The app cannot create accounts: owners add staff on the website (Team page).
+/// A new owner can create a business here; owners add staff on the website.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
 
@@ -50,7 +52,30 @@ class _SignInScreenState extends State<SignInScreen> {
         _error = e.message; // written for people: show as it is
         _errorCode = e.code;
       });
+      if (e.code == 'email_not_verified') await _checkEmail(e.message);
     }
+  }
+
+  Future<void> _checkEmail(String message) async {
+    final email = _email.text.trim();
+    final wrongEmail = await Navigator.of(context).push(MaterialPageRoute<bool>(
+      builder: (_) => CheckEmailScreen(
+          email: email, password: _password.text, message: message),
+    ));
+    if (wrongEmail == true && mounted) await _createAccount();
+  }
+
+  Future<void> _createAccount() async {
+    HapticFeedback.selectionClick();
+    final email = await Navigator.of(context).push(
+      MaterialPageRoute<String>(builder: (_) => const SignUpScreen()),
+    );
+    if (email == null || !mounted) return;
+    setState(() {
+      _email.text = email;
+      _password.clear();
+      _error = null;
+    });
   }
 
   @override
@@ -86,25 +111,27 @@ class _SignInScreenState extends State<SignInScreen> {
                           ),
                         ),
                         const SizedBox(width: 14),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'TEENTI · MAUZO',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'TEENTI · MAUZO',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.2,
+                                ),
                               ),
-                            ),
-                            Text(
-                              'Hema la biashara yako',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
+                              Text(
+                                'Hema la biashara yako',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -215,7 +242,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       children: [
                         const Text('New to Teenti?'),
                         TextButton(
-                          onPressed: () => openUrl(webSignUpUrl),
+                          onPressed: _createAccount,
                           child: const Text('Create a business account'),
                         ),
                       ],

@@ -32,6 +32,177 @@ class Tr {
     'Change password': {'en': 'Change password', 'sw': 'Badilisha Nenosiri'},
     'Sign out': {'en': 'Sign out', 'sw': 'Toka kwenye Akaunti'},
 
+    'My account': {'en': 'My account', 'sw': 'Akaunti Yangu'},
+
+    // Sign-up
+    'Create account': {
+      'en': 'Create account',
+      'sw': 'Fungua akaunti',
+    },
+    'Sign in': {
+      'en': 'Sign in',
+      'sw': 'Ingia',
+    },
+    'Forgot password?': {
+      'en': 'Forgot password?',
+      'sw': 'Umesahau nenosiri?',
+    },
+    'Email': {
+      'en': 'Email',
+      'sw': 'Barua pepe',
+    },
+    'Your business': {
+      'en': 'Your business',
+      'sw': 'Biashara yako',
+    },
+    'Business name': {
+      'en': 'Business name',
+      'sw': 'Jina la biashara',
+    },
+    'Your name': {
+      'en': 'Your name',
+      'sw': 'Jina lako',
+    },
+    'Password': {
+      'en': 'Password',
+      'sw': 'Nenosiri',
+    },
+    'Use at least 8 characters': {
+      'en': 'Use at least 8 characters',
+      'sw': 'Tumia herufi 8 au zaidi',
+    },
+    'Enter a valid email': {
+      'en': 'Enter a valid email',
+      'sw': 'Weka barua pepe sahihi',
+    },
+    'Fill this in': {
+      'en': 'Fill this in',
+      'sw': 'Jaza hapa',
+    },
+    'Check the fields marked in red.': {
+      'en': 'Check the fields marked in red.',
+      'sw': 'Angalia sehemu zenye rangi nyekundu.',
+    },
+    'First shop (optional)': {
+      'en': 'First shop (optional)',
+      'sw': 'Duka la kwanza (si lazima)',
+    },
+    'Choose a package': {
+      'en': 'Choose a package',
+      'sw': 'Chagua kifurushi',
+    },
+    'Choose a package.': {
+      'en': 'Choose a package.',
+      'sw': 'Chagua kifurushi.',
+    },
+    'per month': {
+      'en': 'per month',
+      'sw': 'kwa mwezi',
+    },
+    'For business owners. Staff don\'t sign up: the owner adds them.': {
+      'en': 'For business owners. Staff don\'t sign up: the owner adds them.',
+      'sw': 'Kwa wamiliki wa biashara. Wafanyakazi hawajisajili: mmiliki ndiye anawaongeza.',
+    },
+    'There is no free trial: you pay for the package before you start. You can still choose another one when you pay.': {
+      'en': 'There is no free trial: you pay for the package before you start. You can still choose another one when you pay.',
+      'sw': 'Hakuna majaribio ya bure: unalipia kifurushi kabla ya kuanza. Bado unaweza kuchagua kingine unapolipa.',
+    },
+    'I accept the Terms and Conditions and the Privacy Policy': {
+      'en': 'I accept the Terms and Conditions and the Privacy Policy',
+      'sw': 'Ninakubali Vigezo na Masharti na Sera ya Faragha',
+    },
+    'Accept the Terms and Privacy Policy to continue.': {
+      'en': 'Accept the Terms and Privacy Policy to continue.',
+      'sw': 'Kubali Masharti na Sera ya Faragha ili uendelee.',
+    },
+    'Read the Terms': {
+      'en': 'Read the Terms',
+      'sw': 'Soma Masharti',
+    },
+    'Read the Privacy Policy': {
+      'en': 'Read the Privacy Policy',
+      'sw': 'Soma Sera ya Faragha',
+    },
+    'Only need the Payment APIs? Sign up on teenti.com': {
+      'en': 'Only need the Payment APIs? Sign up on teenti.com',
+      'sw': 'Unahitaji Payment APIs pekee? Jisajili teenti.com',
+    },
+    'Create your business on the Teenti page. Then open the confirmation link in your email, and sign in here.': {
+      'en': 'Create your business on the Teenti page. Then open the confirmation link in your email, and sign in here.',
+      'sw': 'Fungua biashara yako kwenye ukurasa wa Teenti. Kisha fungua kiungo cha uthibitisho kwenye barua pepe yako, na uingie hapa.',
+    },
+    'Open the sign-up page': {
+      'en': 'Open the sign-up page',
+      'sw': 'Fungua ukurasa wa kujisajili',
+    },
+    'Back to sign in': {
+      'en': 'Back to sign in',
+      'sw': 'Rudi kuingia',
+    },
+    'Check your email': {
+      'en': 'Check your email',
+      'sw': 'Angalia barua pepe yako',
+    },
+    'I\'ve confirmed my email': {
+      'en': 'I\'ve confirmed my email',
+      'sw': 'Nimethibitisha barua pepe',
+    },
+    'Send the link again': {
+      'en': 'Send the link again',
+      'sw': 'Tuma kiungo tena',
+    },
+    'Wrong email?': {
+      'en': 'Wrong email?',
+      'sw': 'Barua pepe si sahihi?',
+    },
+
+    // Teenti package
+    'Teenti package': {'en': 'Teenti package', 'sw': 'Kifurushi cha Teenti'},
+    'Pay now': {'en': 'Pay now', 'sw': 'Lipa sasa'},
+    'Later': {'en': 'Later', 'sw': 'Baadaye'},
+    'Try again': {'en': 'Try again', 'sw': 'Jaribu tena'},
+    'View packages and prices': {
+      'en': 'View packages and prices',
+      'sw': 'Tazama vifurushi na bei'
+    },
+    'Opens teenti.com': {
+      'en': 'Opens teenti.com',
+      'sw': 'Inafungua teenti.com'
+    },
+    'No package chosen': {
+      'en': 'No package chosen',
+      'sw': 'Hakuna kifurushi kilichochaguliwa'
+    },
+    'Active': {'en': 'Active', 'sw': 'Kinatumika'},
+    'Free month': {'en': 'Free month', 'sw': 'Mwezi wa bure'},
+    'Overdue': {'en': 'Overdue', 'sw': 'Kimechelewa'},
+    'Ended': {'en': 'Ended', 'sw': 'Kimeisha'},
+    'Not paid': {'en': 'Not paid', 'sw': 'Hakijalipiwa'},
+    'Your package has ended': {
+      'en': 'Your package has ended',
+      'sw': 'Kifurushi chako kimeisha'
+    },
+    'Package not paid': {
+      'en': 'Package not paid',
+      'sw': 'Kifurushi hakijalipiwa'
+    },
+    'Nothing has been deleted. Everything opens again as soon as the package is paid.':
+        {
+      'en':
+          'Nothing has been deleted. Everything opens again as soon as the package is paid.',
+      'sw':
+          'Hakuna kilichofutwa. Kila kitu kitafunguka tena mara kifurushi kikilipiwa.'
+    },
+    'The package is still not paid.': {
+      'en': 'The package is still not paid.',
+      'sw': 'Kifurushi bado hakijalipiwa.'
+    },
+    'Open Collections': {'en': 'Open Collections', 'sw': 'Fungua Makusanyo'},
+    'Could not open the browser. Go to teenti.com.': {
+      'en': 'Could not open the browser. Go to teenti.com.',
+      'sw': 'Imeshindwa kufungua kivinjari. Nenda teenti.com.'
+    },
+
     // Shops
     'Shops & Locations': {'en': 'Shops & Locations', 'sw': 'Maduka na Maeneo'},
     'Shops & Multi-Shop Tracking': {
