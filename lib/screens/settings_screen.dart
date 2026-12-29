@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/i18n.dart';
-import '../core/links.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -16,6 +15,122 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  Future<void> _addShop(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final name = TextEditingController();
+    final location = TextEditingController();
+    String? error;
+    var busy = false;
+
+    await showAppBottomSheet<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('Add Shop Branch'),
+                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: tr('Shop Name'),
+                  hintText: 'e.g. Mwenge Branch',
+                  prefixIcon: const Icon(Icons.storefront_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: location,
+                decoration: InputDecoration(
+                  labelText: tr('Location (optional)'),
+                  hintText: 'e.g. Dar es Salaam',
+                  prefixIcon: const Icon(Icons.location_on_outlined),
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(ctx).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: busy ? null : () => Navigator.pop(ctx),
+                      child: Text(tr('Cancel')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              if (name.text.trim().isEmpty) {
+                                setLocal(() => error =
+                                    appState.language == 'sw'
+                                        ? 'Weka jina la duka'
+                                        : 'Enter a shop name.');
+                                return;
+                              }
+                              setLocal(() {
+                                busy = true;
+                                error = null;
+                              });
+                              try {
+                                await appState.addShop(name.text.trim());
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                if (context.mounted) {
+                                  toast(
+                                    context,
+                                    appState.language == 'sw'
+                                        ? 'Duka jipya limeongezwa.'
+                                        : 'New shop added.',
+                                  );
+                                }
+                              } catch (e) {
+                                setLocal(() {
+                                  busy = false;
+                                  error = errorText(e);
+                                });
+                              }
+                            },
+                      child: busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(tr('Save')),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _changePassword(BuildContext context) async {
     HapticFeedback.selectionClick();
     final current = TextEditingController();
@@ -174,7 +289,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         subtitle: Text([
           u.email,
-          [me.business.name, ?u.shopName].join(' · '),
+          [me.business.name, if (u.shopName != null) u.shopName!].join(' · '),
         ].join('\n')),
         trailing: u.roleLabel.isEmpty ? null : Pill(u.roleLabel),
       ),
@@ -184,13 +299,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final me = appState.me;
 
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
         final me = appState.me;
-        final currentShop = appState.currentShop;
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
