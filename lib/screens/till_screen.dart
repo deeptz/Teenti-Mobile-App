@@ -647,14 +647,16 @@ class _TillScreenState extends State<TillScreen> {
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      appState.language == 'sw'
-                          ? 'Chagua bidhaa juu kuanza mauzo'
-                          : 'Tap any product above to start a sale',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
+                    Flexible(
+                      child: Text(
+                        appState.language == 'sw'
+                            ? 'Chagua bidhaa juu kuanza mauzo'
+                            : 'Tap any product above to start a sale',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -665,6 +667,11 @@ class _TillScreenState extends State<TillScreen> {
               children: [
                 if (hasItems) ...[
                   OutlinedButton(
+                    // The theme's minimum width is infinite, which a Row
+                    // cannot lay out.
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                    ),
                     onPressed: () {
                       HapticFeedback.mediumImpact();
                       appState.clearCart();
