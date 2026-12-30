@@ -237,8 +237,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             SizedBox(
-                              width: 116,
+                              width: MediaQuery.textScalerOf(context).scale(108),
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerRight,

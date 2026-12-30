@@ -576,7 +576,13 @@ class TeentiLogo extends StatelessWidget {
         TeentiLogoIcon(size: 26, color: AppTheme.brand),
         SizedBox(width: 10),
         Flexible(
-          child: Text('teenti', maxLines: 1, overflow: TextOverflow.ellipsis),
+          // Part of the logo, so it keeps its size with large system text.
+          child: Text(
+            'teenti',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: TextScaler.noScaling,
+          ),
         ),
       ],
     );

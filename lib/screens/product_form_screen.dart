@@ -257,6 +257,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int?>(
+                    isExpanded: true,
                     style: Theme.of(context).textTheme.bodyMedium,
                     value: _categories.any((c) => c.id == _categoryId)
                         ? _categoryId
@@ -270,7 +271,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                           value: null, child: Text('None')),
                       for (final c in _categories)
                         DropdownMenuItem<int?>(
-                            value: c.id, child: Text(c.name)),
+                          value: c.id,
+                          child: Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
                     onChanged: (v) {
                       HapticFeedback.selectionClick();

@@ -391,39 +391,47 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ),
             ],
           ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: navBarIndex,
-            onDestinationSelected: (i) {
-              HapticFeedback.selectionClick();
-              if (hasMoreTab && i == 4) {
-                _openMoreSheet(dests, index);
-              } else {
-                setState(() => _index = i);
-              }
-            },
-            destinations: [
-              for (final t in visibleDests)
-                NavigationDestination(
-                  icon: Icon(t.icon),
-                  selectedIcon: Icon(t.icon, color: AppTheme.brand),
-                  label: tr(t.label),
-                ),
-              if (hasMoreTab)
-                NavigationDestination(
-                  icon: Icon(
-                    index >= 4
-                        ? dests[index].icon
-                        : Icons.more_horiz_rounded,
+          // Large system text grows the labels only as far as the longest one
+          // ("Dashboard", about 62 wide) still fits on one line.
+          bottomNavigationBar: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: (MediaQuery.sizeOf(context).width /
+                    (visibleDests.length + (hasMoreTab ? 1 : 0)) /
+                    62)
+                .clamp(1.0, 1.3),
+            child: NavigationBar(
+              selectedIndex: navBarIndex,
+              onDestinationSelected: (i) {
+                HapticFeedback.selectionClick();
+                if (hasMoreTab && i == 4) {
+                  _openMoreSheet(dests, index);
+                } else {
+                  setState(() => _index = i);
+                }
+              },
+              destinations: [
+                for (final t in visibleDests)
+                  NavigationDestination(
+                    icon: Icon(t.icon),
+                    selectedIcon: Icon(t.icon, color: AppTheme.brand),
+                    label: tr(t.label),
                   ),
-                  selectedIcon: Icon(
-                    index >= 4
-                        ? dests[index].icon
-                        : Icons.more_horiz_rounded,
-                    color: AppTheme.brand,
+                if (hasMoreTab)
+                  NavigationDestination(
+                    icon: Icon(
+                      index >= 4
+                          ? dests[index].icon
+                          : Icons.more_horiz_rounded,
+                    ),
+                    selectedIcon: Icon(
+                      index >= 4
+                          ? dests[index].icon
+                          : Icons.more_horiz_rounded,
+                      color: AppTheme.brand,
+                    ),
+                    label: index >= 4 ? tr(dests[index].label) : tr('More'),
                   ),
-                  label: index >= 4 ? tr(dests[index].label) : tr('More'),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       },

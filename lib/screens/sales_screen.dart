@@ -254,15 +254,14 @@ class _SalesScreenState extends State<SalesScreen> {
             child: ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              title: Row(
+              title: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    s.receiptNo,
-                  ),
-                  if (s.isVoided) ...[
-                    const SizedBox(width: 8),
+                  Text(s.receiptNo),
+                  if (s.isVoided)
                     Pill('VOIDED', color: theme.colorScheme.error),
-                  ],
                 ],
               ),
               subtitle: Padding(
@@ -274,26 +273,35 @@ class _SalesScreenState extends State<SalesScreen> {
                   ),
                 ),
               ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    money(s.total),
-                    style: theme.textTheme.titleSmall?.tabular.copyWith(
-                      decoration:
-                          s.isVoided ? TextDecoration.lineThrough : null,
-                      color: s.isVoided ? theme.colorScheme.error : null,
-                    ),
-                  ),
-                  if (s.profit != null)
-                    Text(
-                      'Profit ${money(s.profit!)}',
-                      style: theme.textTheme.labelMedium?.tabular.copyWith(
-                        color: Colors.green.shade700,
+              // Shrinks to fit the row with large system text.
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        money(s.total),
+                        style: theme.textTheme.titleSmall?.tabular.copyWith(
+                          decoration:
+                              s.isVoided ? TextDecoration.lineThrough : null,
+                          color: s.isVoided ? theme.colorScheme.error : null,
+                        ),
                       ),
-                    ),
-                ],
+                      if (s.profit != null)
+                        Text(
+                          'Profit ${money(s.profit!)}',
+                          style: theme.textTheme.labelMedium?.tabular.copyWith(
+                            color: Colors.green.shade700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               onTap: () => _open(s),
             ),

@@ -251,23 +251,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
-                    style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
-                      color: color,
-                    ),
+              // Shrinks to fit the row with large system text.
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
+                        style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: Colors.grey,
-                  ),
-                ],
+                ),
               ),
               onTap: () => _openDetail(p),
             ),
