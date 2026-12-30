@@ -119,15 +119,12 @@ class _SignInScreenState extends State<SignInScreen> {
                                 'TEENTI · MAUZO',
                                 style: theme.textTheme.labelLarge?.copyWith(
                                   color: theme.colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1.2,
                                 ),
                               ),
                               Text(
                                 'Hema la biashara yako',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -138,16 +135,13 @@ class _SignInScreenState extends State<SignInScreen> {
                     const SizedBox(height: 24),
                     Text(
                       'Sign in',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: theme.textTheme.titleLarge,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Please enter your email and password to sign in.',
-                      style: TextStyle(
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 13,
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -207,9 +201,8 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                         child: Text(
                           message,
-                          style: TextStyle(
+                          style: theme.textTheme.titleSmall?.copyWith(
                             color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

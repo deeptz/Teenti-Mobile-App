@@ -100,10 +100,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       backgroundColor: AppTheme.brand,
                       child: Text(
                         u.name.isNotEmpty ? u.name[0].toUpperCase() : 'T',
-                        style: const TextStyle(
+                        style: theme.textTheme.titleLarge?.copyWith(
                           color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 22,
                         ),
                       ),
                     ),
@@ -114,14 +112,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         children: [
                           Text(
                             u.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: theme.textTheme.titleMedium,
                           ),
                           Text(
                             u.email,
-                            style: TextStyle(
-                              fontSize: 13,
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -147,7 +142,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     ),
                     title: Text(
                       b.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     subtitle: Text([
                       if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
@@ -173,10 +167,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                           ),
                           title: Text(
                             s.name,
-                            style: TextStyle(
-                              fontWeight: currentShop?.id == s.id
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
+                            style: theme.textTheme.titleSmall?.copyWith(
                               color: currentShop?.id == s.id
                                   ? AppTheme.brand
                                   : null,
@@ -186,7 +177,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                             (s.location ?? '').isNotEmpty
                                 ? s.location!
                                 : 'Shop branch',
-                            style: const TextStyle(fontSize: 12),
+                            style: theme.textTheme.bodySmall,
                           ),
                           trailing: currentShop?.id == s.id
                               ? const Pill('Active Shop')
@@ -228,7 +219,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     Text(
                       'More Options',
                       style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
                         color: AppTheme.brand,
                       ),
                     ),
@@ -256,9 +246,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       ),
                       title: Text(
                         d.label,
-                        style: TextStyle(
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.w500,
+                        style: theme.textTheme.titleSmall?.copyWith(
                           color: isSelected ? AppTheme.brand : null,
                         ),
                       ),
@@ -377,10 +365,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       me.user.name.isNotEmpty
                           ? me.user.name[0].toUpperCase()
                           : 'T',
-                      style: const TextStyle(
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
                       ),
                     ),
                   ),

@@ -58,7 +58,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       appBar: AppBar(
         title: const Text(
           'Forgot password',
-          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -73,9 +72,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   Text(
                     'Enter your email. We will send a link that opens teenti.com, '
                     'where you choose a new password. Then sign in on the app again.',
-                    style: TextStyle(
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 14,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -106,9 +104,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     const SizedBox(height: 16),
                     Text(
                       _error!,
-                      style: TextStyle(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         color: theme.colorScheme.error,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ],
@@ -122,9 +119,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         padding: const EdgeInsets.all(16),
                         child: Text(
                           _message!,
-                          style: TextStyle(
+                          style: theme.textTheme.titleSmall?.copyWith(
                             color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),

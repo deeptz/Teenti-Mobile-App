@@ -170,8 +170,7 @@ class _PackageScreenState extends State<PackageScreen> {
                               ? 'Your package has ended'
                               : 'Package not paid'),
                           textAlign: TextAlign.center,
-                          style: theme.textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                          style: theme.textTheme.titleLarge,
                         ),
                         const SizedBox(height: 12),
                         Text(

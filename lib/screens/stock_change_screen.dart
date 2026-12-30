@@ -100,34 +100,36 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
     final p = widget.product;
     const number = TextInputType.numberWithOptions(decimal: true);
     final canTransfer = _shops.length > 1;
+    final narrow = MediaQuery.sizeOf(context).width < 360;
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Stock: ${p.name}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
+          // Narrow phones have no room for the icons: the words would break.
           SegmentedButton<String>(
+            showSelectedIcon: !narrow,
             segments: [
-              const ButtonSegment(
+              ButtonSegment(
                 value: 'restock',
-                label: Text('Restock'),
-                icon: Icon(Icons.add_shopping_cart_rounded),
+                label: const Text('Restock'),
+                icon: narrow ? null : const Icon(Icons.add_shopping_cart_rounded),
               ),
-              const ButtonSegment(
+              ButtonSegment(
                 value: 'count',
-                label: Text('Count'),
-                icon: Icon(Icons.pin_outlined),
+                label: const Text('Count'),
+                icon: narrow ? null : const Icon(Icons.pin_outlined),
               ),
               ButtonSegment(
                 value: 'transfer',
                 label: const Text('Transfer'),
-                icon: const Icon(Icons.swap_horiz_rounded),
+                icon: narrow ? null : const Icon(Icons.swap_horiz_rounded),
                 enabled: canTransfer,
               ),
             ],
@@ -157,7 +159,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                         'Stock take: type the real number on the shelf.',
                       _ => 'Move stock from one shop to another.',
                     },
-                    style: const TextStyle(fontSize: 13),
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
               ],

@@ -54,10 +54,10 @@ class AppTheme {
 
   static ListTileThemeData _listTileTheme(TextTheme text, ColorScheme scheme) =>
       ListTileThemeData(
-        titleTextStyle: text.titleMedium,
+        titleTextStyle: text.titleSmall,
         subtitleTextStyle:
-            text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        leadingAndTrailingTextStyle: text.titleMedium,
+            text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        leadingAndTrailingTextStyle: text.titleSmall,
       );
 
   /// Input text roles. They have no color on purpose: Material then keeps its

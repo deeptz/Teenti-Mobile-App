@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -180,6 +181,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: DropdownButton<int?>(
+                      style: Theme.of(context).textTheme.bodyMedium,
                       value: _shopId,
                       hint: const Text('All shops'),
                       items: [
@@ -232,9 +234,7 @@ class _SalesScreenState extends State<SalesScreen> {
           child: Text(
             dateHeader.toUpperCase(),
             style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
               color: theme.colorScheme.primary,
-              letterSpacing: 1,
             ),
           ),
         ),
@@ -258,7 +258,6 @@ class _SalesScreenState extends State<SalesScreen> {
                 children: [
                   Text(
                     s.receiptNo,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   if (s.isVoided) ...[
                     const SizedBox(width: 8),
@@ -270,8 +269,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   details,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -282,10 +280,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 children: [
                   Text(
                     money(s.total),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    style: theme.textTheme.titleSmall?.tabular.copyWith(
                       decoration:
                           s.isVoided ? TextDecoration.lineThrough : null,
                       color: s.isVoided ? theme.colorScheme.error : null,
@@ -294,10 +289,8 @@ class _SalesScreenState extends State<SalesScreen> {
                   if (s.profit != null)
                     Text(
                       'Profit ${money(s.profit!)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
+                      style: theme.textTheme.labelMedium?.tabular.copyWith(
                         color: Colors.green.shade700,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                 ],

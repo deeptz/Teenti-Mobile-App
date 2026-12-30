@@ -89,9 +89,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           children: [
             Text(
               'New Category',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             TextField(
@@ -229,7 +227,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       appBar: AppBar(
         title: Text(
           _isEdit ? 'Edit Product' : 'Add Product',
-          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Form(

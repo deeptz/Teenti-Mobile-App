@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -236,7 +237,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     child: Text(
                       p.name,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                   if (p.archived) ...[
@@ -247,8 +247,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               subtitle: Text(
                 details,
-                style: TextStyle(
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -258,11 +257,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 children: [
                   Text(
                     p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                    style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
                       color: color,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 2),

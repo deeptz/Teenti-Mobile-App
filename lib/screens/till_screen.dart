@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import '../core/i18n.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -92,9 +93,7 @@ class _TillScreenState extends State<TillScreen> {
             children: [
               Text(
                 line.product.name,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
               TextField(
@@ -226,7 +225,7 @@ class _TillScreenState extends State<TillScreen> {
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 190,
-              mainAxisExtent: 104,
+              mainAxisExtent: 108,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
             ),
@@ -374,20 +373,13 @@ class _TillScreenState extends State<TillScreen> {
                           l.product.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
+                          style: theme.textTheme.titleSmall,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           money(l.unitPrice ?? l.product.sellingPrice),
-                          style: TextStyle(
-                            fontSize: 12,
+                          style: theme.textTheme.bodySmall?.tabular.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures()
-                            ],
                           ),
                         ),
                       ],
@@ -415,10 +407,7 @@ class _TillScreenState extends State<TillScreen> {
                       ),
                       child: Text(
                         '${qtyText(l.qty)} ${l.product.unit}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
+                        style: theme.textTheme.titleSmall?.tabular,
                       ),
                     ),
                   ),
@@ -463,9 +452,7 @@ class _TillScreenState extends State<TillScreen> {
                 p.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
                   color: out ? scheme.onSurface.withValues(alpha: 0.5) : null,
                 ),
               ),
@@ -476,11 +463,7 @@ class _TillScreenState extends State<TillScreen> {
                   Flexible(
                     child: Text(
                       money(p.sellingPrice),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall?.tabular,
                     ),
                   ),
                   if (out || p.lowStock)
@@ -494,9 +477,7 @@ class _TillScreenState extends State<TillScreen> {
                       ),
                       child: Text(
                         out ? tr('Out') : tr('Low'),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: color,
                         ),
                       ),
@@ -506,8 +487,7 @@ class _TillScreenState extends State<TillScreen> {
               const SizedBox(height: 2),
               Text(
                 out ? tr('Out of stock') : '${qtyText(p.stock)} ${p.unit}',
-                style: TextStyle(
-                  fontSize: 11,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: color ?? scheme.onSurfaceVariant,
                 ),
               ),
@@ -557,10 +537,8 @@ class _TillScreenState extends State<TillScreen> {
                         appState.language == 'sw'
                             ? 'Chagua bidhaa juu kuanza mauzo'
                             : 'Tap any product above to start a sale',
-                        style: TextStyle(
-                          fontSize: 12,
+                        style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),

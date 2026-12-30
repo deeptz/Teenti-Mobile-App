@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -73,9 +74,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           children: [
             Text(
               archive ? 'Archive ${_p?.name}?' : 'Restore ${_p?.name}?',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             Text(
@@ -144,7 +143,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       appBar: AppBar(
         title: Text(
           p?.name ?? 'Product Detail',
-          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: _loading && p == null
@@ -173,10 +171,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: Text(
                   v,
                   textAlign: TextAlign.end,
-                  style: TextStyle(
-                    fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+                  style: theme.textTheme.titleSmall?.tabular.copyWith(
                     color: color,
-                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
@@ -211,16 +207,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     children: [
                       Text(
                         p.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                        style: theme.textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Selling: ${money(p.sellingPrice)}',
-                        style: TextStyle(
+                        style: theme.textTheme.titleSmall?.tabular.copyWith(
                           color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
@@ -310,10 +303,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               itemBuilder: (_, i) {
                 final m = p.recentMoves![i];
                 return ListTile(
-                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   title: Text(
                     '${_moveLabel(m.type)} · ${m.qty > 0 ? '+' : ''}${qtyText(m.qty)} ${p.unit}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text([
                     m.shopName,

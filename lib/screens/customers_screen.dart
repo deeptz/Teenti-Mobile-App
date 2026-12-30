@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 
@@ -129,9 +130,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 child: Center(
                   child: Text(
                     '$_total customers in total',
-                    style: TextStyle(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -169,16 +169,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
               ),
               title: Text(
                 (c['name'] ?? 'Customer').toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: Text(subtitle),
               trailing: Text(
                 money(jnum(c['total_spent'])),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
+                style: theme.textTheme.titleSmall?.tabular,
               ),
             ),
           );

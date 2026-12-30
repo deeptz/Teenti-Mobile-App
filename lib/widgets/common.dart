@@ -266,6 +266,27 @@ class Pill extends StatelessWidget {
   }
 }
 
+/// Two columns of [StatTile]s. The height follows the text size, so the values
+/// fit on narrow phones and with large system text.
+class StatGrid extends StatelessWidget {
+  const StatGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisExtent: 40 + MediaQuery.textScalerOf(context).scale(46),
+          mainAxisSpacing: 6,
+          crossAxisSpacing: 6,
+        ),
+        children: children,
+      );
+}
+
 /// A label with a big value, used on dashboards.
 class StatTile extends StatelessWidget {
   const StatTile(this.label, this.value, {super.key, this.color});
@@ -288,6 +309,8 @@ class StatTile extends StatelessWidget {
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: t.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
