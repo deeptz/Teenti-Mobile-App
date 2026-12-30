@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 
@@ -76,6 +77,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
           child: TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
@@ -128,9 +130,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
                 child: Center(
                   child: Text(
                     '$_total customers in total',
-                    style: TextStyle(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -151,7 +152,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
           final last = DateTime.tryParse('${c['last_purchase_at']}');
           final subtitle = [
             if ((c['phone'] ?? '').toString().isNotEmpty) '${c['phone']}',
-            if ((c['shop_name'] ?? '').toString().isNotEmpty) '${c['shop_name']}',
+            if ((c['shop_name'] ?? '').toString().isNotEmpty)
+              titleCase('${c['shop_name']}'),
             '${jnum(c['purchases']).round()} purchases',
             if (last != null) 'last ${fmtDate(last)}',
           ].join(' · ');
@@ -168,16 +170,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
               ),
               title: Text(
                 (c['name'] ?? 'Customer').toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: Text(subtitle),
               trailing: Text(
                 money(jnum(c['total_spent'])),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
+                style: theme.textTheme.titleSmall?.tabular,
               ),
             ),
           );

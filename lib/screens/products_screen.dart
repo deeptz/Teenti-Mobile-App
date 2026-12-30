@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -122,6 +123,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: Column(
               children: [
                 TextField(
+                  style: Theme.of(context).textTheme.bodyMedium,
                   controller: _search,
                   onChanged: _searchChanged,
                   enabled: _status != 'restock',
@@ -235,7 +237,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
                     child: Text(
                       p.name,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                   if (p.archived) ...[
@@ -246,31 +247,36 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
               subtitle: Text(
                 details,
-                style: TextStyle(
-                  fontSize: 12,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: color,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+              // Shrinks to fit the row with large system text.
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
+                        style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
+                          color: color,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: Colors.grey,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: Colors.grey,
-                  ),
-                ],
+                ),
               ),
               onTap: () => _openDetail(p),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -133,27 +134,22 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
                 children: [
                   Text(
                     'Balance',
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onPrimaryContainer
                           .withValues(alpha: 0.7),
-                      fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     money(jnum(b['balance'])),
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: theme.textTheme.headlineMedium?.tabular.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Collected ${money(jnum(b['collected']))} · Fees ${money(jnum(b['fees']))} · ${jnum(b['count']).round()} payments',
-                    style: TextStyle(
-                      fontSize: 12,
+                    style: theme.textTheme.bodySmall?.tabular.copyWith(
                       color: theme.colorScheme.onPrimaryContainer,
                     ),
                   ),
@@ -162,13 +158,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.1,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
+          StatGrid(
             children: [
               StatTile('Today (net)',
                   '${money(jnum(today['net']))} · ${jnum(today['count']).round()}'),
@@ -181,6 +171,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           ),
           const SectionTitle('Payments'),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),
@@ -249,10 +240,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
                 '${jnum(_totals['count']).round()} payments · collected ${money(jnum(_totals['collected']))} · fees ${money(jnum(_totals['fees']))} · net ${money(jnum(_totals['net']))}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                style: theme.textTheme.labelMedium?.tabular,
               ),
             ),
           if (_loading)
@@ -293,7 +281,8 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
       mm.networkLabel('${r['network']}'),
       if ((r['phone'] ?? '').toString().isNotEmpty) '${r['phone']}',
       if (r['receipt_no'] != null) '${r['receipt_no']}',
-      if ((r['shop_name'] ?? '').toString().isNotEmpty) '${r['shop_name']}',
+      if ((r['shop_name'] ?? '').toString().isNotEmpty)
+        titleCase('${r['shop_name']}'),
       if (created != null) fmtDateTime(created),
     ].join(' · ');
     final extra = [
@@ -311,10 +300,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           children: [
             Text(
               money(jnum(r['amount'])),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+              style: Theme.of(context).textTheme.titleSmall?.tabular,
             ),
             const SizedBox(width: 8),
             Pill(status, color: _statusColor(status)),

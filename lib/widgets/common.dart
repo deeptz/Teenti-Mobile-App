@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
+import '../core/theme.dart';
 import '../services/app_state.dart';
 
 /// Shows the server's message as it is (the API writes them for people).
@@ -28,12 +29,17 @@ Future<T?> showAppBottomSheet<T>({
   required BuildContext context,
   required Widget Function(BuildContext) builder,
   bool isScrollControlled = true,
+  bool dismissible = true,
 }) {
   HapticFeedback.selectionClick();
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     useSafeArea: true,
+    // Not dismissible: no swipe, no tap outside, so no drag handle either.
+    isDismissible: dismissible,
+    enableDrag: dismissible,
+    showDragHandle: dismissible ? null : false,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(ctx).viewInsets.bottom,
@@ -151,8 +157,9 @@ class ErrorView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // Scrolls when the space is short, e.g. with the phone on its side.
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -172,9 +179,7 @@ class ErrorView extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'Something went wrong',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Text(
@@ -228,7 +233,6 @@ class EmptyView extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -246,7 +250,8 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final c = color ?? theme.colorScheme.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -255,15 +260,31 @@ class Pill extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(
-          color: c,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0.3,
-        ),
+        style: theme.textTheme.labelMedium?.copyWith(color: c),
       ),
     );
   }
+}
+
+/// Two columns of [StatTile]s. The height follows the text size, so the values
+/// fit on narrow phones and with large system text.
+class StatGrid extends StatelessWidget {
+  const StatGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisExtent: 40 + MediaQuery.textScalerOf(context).scale(46),
+          mainAxisSpacing: 6,
+          crossAxisSpacing: 6,
+        ),
+        children: children,
+      );
 }
 
 /// A label with a big value, used on dashboards.
@@ -288,21 +309,19 @@ class StatTile extends StatelessWidget {
           children: [
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: t.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
                 value,
-                style: t.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+                style: t.titleLarge?.tabular.copyWith(color: color),
               ),
             ),
           ],
@@ -312,22 +331,55 @@ class StatTile extends StatelessWidget {
   }
 }
 
+/// The one main number of a screen. Use it once per screen.
+class HeroStat extends StatelessWidget {
+  const HeroStat(this.label, this.value, {super.key, this.caption});
+
+  final String label;
+  final String value;
+  final String? caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = theme.textTheme;
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: t.bodyMedium?.copyWith(color: muted)),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: t.displaySmall?.tabular),
+        ),
+        if (caption != null) ...[
+          const SizedBox(height: 4),
+          Text(caption!, style: t.bodySmall?.copyWith(color: muted)),
+        ],
+      ],
+    );
+  }
+}
+
 class SectionTitle extends StatelessWidget {
   const SectionTitle(this.text, {super.key});
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
-        child: Text(
-          text,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
-                letterSpacing: 0.5,
-              ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 8),
+      child: Text(
+        text,
+        style: theme.textTheme.titleMedium
+            ?.copyWith(color: theme.colorScheme.onSurface),
+      ),
+    );
+  }
 }
 
 /// A row of choice chips used for period / status filters.
@@ -356,12 +408,10 @@ class ChipRow<T> extends StatelessWidget {
               child: ChoiceChip(
                 label: Text(
                   o.$2,
-                  style: TextStyle(
+                  style: theme.textTheme.labelLarge?.copyWith(
                     color: o.$1 == selected
                         ? Colors.white
                         : theme.colorScheme.onSurfaceVariant,
-                    fontWeight:
-                        o.$1 == selected ? FontWeight.bold : FontWeight.w500,
                   ),
                 ),
                 selected: o.$1 == selected,
@@ -513,3 +563,28 @@ class TeentiLogoIcon extends StatelessWidget {
   }
 }
 
+/// The logo for the app bar, as on teenti.com: the orange tent and "teenti" in
+/// small letters.
+class TeentiLogo extends StatelessWidget {
+  const TeentiLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TeentiLogoIcon(size: 30, color: AppTheme.brand),
+        SizedBox(width: 10),
+        Flexible(
+          // Part of the logo, so it keeps its size with large system text.
+          child: Text(
+            'teenti',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textScaler: TextScaler.noScaling,
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/links.dart';
 import '../core/receipt_printer.dart';
 import '../core/receipt_text.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -60,12 +61,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           children: [
             Text(
               'Send by WhatsApp',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             TextField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: controller,
               keyboardType: TextInputType.phone,
               autofocus: true,
@@ -142,7 +142,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   Text(
                     'Void ${_sale.receiptNo}?',
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
                       color: theme.colorScheme.error,
                     ),
                   ),
@@ -154,6 +153,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               ),
               const SizedBox(height: 16),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: reason,
                 autofocus: true,
                 decoration: const InputDecoration(
@@ -218,8 +218,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final theme = Theme.of(context);
     final s = _sale;
     final b = s.business;
-    final bold =
-        theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold);
+    final bold = theme.textTheme.titleMedium;
     final hasExempt = b.vatRegistered && s.items.any((i) => i.vatExempt);
 
     Widget row(String a, String c, {TextStyle? style}) => Padding(
@@ -253,7 +252,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         appBar: AppBar(
           title: Text(
             b.vatRegistered ? 'VAT Receipt' : 'Receipt',
-            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
         ),
         body: SingleChildScrollView(
@@ -300,10 +298,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         Text(
                           b.name,
                           textAlign: TextAlign.center,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
+                          style: theme.textTheme.titleLarge,
                         ),
                         if (shopLine.isNotEmpty)
                           Text(
@@ -323,9 +318,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                 if ((b.vrn ?? '').isNotEmpty) 'VRN ${b.vrn}',
                               ].join('   '),
                               textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: theme.textTheme.labelMedium,
                             ),
                           ),
                         const Divider(height: 28),
@@ -344,8 +337,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                 row(
                                   '${i.name}${b.vatRegistered && i.vatExempt ? ' *' : ''}',
                                   money(i.lineTotal),
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600),
+                                  style: theme.textTheme.titleSmall?.tabular,
                                 ),
                                 Text(
                                   '${qtyText(i.qty)} ${i.unit} × ${money(i.unitPrice)}',
@@ -368,9 +360,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         row(
                           'TOTAL',
                           money(s.total),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: theme.textTheme.titleMedium?.tabular,
                         ),
                         if (hasExempt) ...[
                           const SizedBox(height: 4),
@@ -411,8 +401,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       padding: const EdgeInsets.only(top: 10),
                       child: Text(
                         'Profit on this sale: ${money(s.profit!)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                        style: theme.textTheme.labelMedium?.tabular.copyWith(
                           color: theme.colorScheme.primary,
                         ),
                       ),

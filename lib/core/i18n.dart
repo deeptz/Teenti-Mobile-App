@@ -6,15 +6,27 @@ class Tr {
     // Navigation & Shell
     'Till': {'en': 'Till', 'sw': 'Mauzo'},
     'Dashboard': {'en': 'Dashboard', 'sw': 'Dashibodi'},
-    'Sales': {'en': 'Sales', 'sw': 'Kumbukumbu'},
+    'Sales': {'en': 'Sales', 'sw': 'Rekodi'},
     'Stock': {'en': 'Stock', 'sw': 'Akiba'},
     'Products & stock': {'en': 'Products & stock', 'sw': 'Bidhaa na Akiba'},
     'Collections': {'en': 'Collections', 'sw': 'Makusanyo'},
     'Customers': {'en': 'Customers', 'sw': 'Wateja'},
     'My day': {'en': 'My day', 'sw': 'Siku Yangu'},
-    'Settings': {'en': 'Settings', 'sw': 'Mipangilio'},
-    'More Options': {'en': 'More Options', 'sw': 'Machaguo Zaidi'},
-    'More': {'en': 'More', 'sw': 'Zaidi'},
+    'Profile': {'en': 'Profile', 'sw': 'Wasifu'},
+    'VAT-registered': {'en': 'VAT-registered', 'sw': 'Imesajiliwa VAT'},
+    'Not VAT-registered': {
+      'en': 'Not VAT-registered',
+      'sw': 'Haijasajiliwa VAT',
+    },
+    'Business': {'en': 'Business', 'sw': 'Biashara'},
+    'Mobile money balance and payments': {
+      'en': 'Mobile money balance and payments',
+      'sw': 'Salio na malipo ya simu',
+    },
+    'Contacts, purchases and total spent': {
+      'en': 'Contacts, purchases and total spent',
+      'sw': 'Mawasiliano, manunuzi na jumla ya matumizi',
+    },
 
     // Settings
     'App Preferences': {'en': 'App Preferences', 'sw': 'Mapendeleo ya Programu'},
@@ -22,17 +34,131 @@ class Tr {
     'Language': {'en': 'Language', 'sw': 'Lugha ya Programu'},
     'Light': {'en': 'Light', 'sw': 'Nuru'},
     'Dark': {'en': 'Dark', 'sw': 'Giza'},
-    'System': {'en': 'System', 'sw': 'Mfumo wa Simu'},
     'English': {'en': 'English', 'sw': 'Kiingereza'},
     'Kiswahili': {'en': 'Kiswahili', 'sw': 'Kiswahili'},
-    'Security & Administration': {
-      'en': 'Security & Administration',
-      'sw': 'Usalama na Utawala'
-    },
     'Change password': {'en': 'Change password', 'sw': 'Badilisha Nenosiri'},
     'Sign out': {'en': 'Sign out', 'sw': 'Toka kwenye Akaunti'},
+    'Sign out?': {'en': 'Sign out?', 'sw': 'Utoke kwenye akaunti?'},
+    'You will need your email and password to sign in again.': {
+      'en': 'You will need your email and password to sign in again.',
+      'sw': 'Utahitaji barua pepe na nenosiri lako kuingia tena.',
+    },
+    'The items in the cart will be removed.': {
+      'en': 'The items in the cart will be removed.',
+      'sw': 'Bidhaa zilizo kwenye kikapu zitaondolewa.',
+    },
 
     'My account': {'en': 'My account', 'sw': 'Akaunti Yangu'},
+
+    // My details
+    'My details': {
+      'en': 'My details',
+      'sw': 'Taarifa zangu',
+    },
+    'Name': {
+      'en': 'Name',
+      'sw': 'Jina',
+    },
+    'Phone number': {
+      'en': 'Phone number',
+      'sw': 'Namba ya simu',
+    },
+    'Not added': {
+      'en': 'Not added',
+      'sw': 'Haijawekwa',
+    },
+    'Change email': {
+      'en': 'Change email',
+      'sw': 'Badilisha barua pepe',
+    },
+    'Change phone number': {
+      'en': 'Change phone number',
+      'sw': 'Badilisha namba ya simu',
+    },
+    'New email': {
+      'en': 'New email',
+      'sw': 'Barua pepe mpya',
+    },
+    'New phone number': {
+      'en': 'New phone number',
+      'sw': 'Namba mpya ya simu',
+    },
+    'We will send a code to this address.': {
+      'en': 'We will send a code to this address.',
+      'sw': 'Tutatuma namba ya uthibitisho kwenye barua pepe hii.',
+    },
+    'We will send a code to your email.': {
+      'en': 'We will send a code to your email.',
+      'sw': 'Tutatuma namba ya uthibitisho kwenye barua pepe yako.',
+    },
+    'Send code': {
+      'en': 'Send code',
+      'sw': 'Tuma namba',
+    },
+    'Enter the code': {
+      'en': 'Enter the code',
+      'sw': 'Weka namba',
+    },
+    'We sent a 6-digit code to': {
+      'en': 'We sent a 6-digit code to',
+      'sw': 'Tumetuma namba ya tarakimu 6 kwenda',
+    },
+    'Code': {
+      'en': 'Code',
+      'sw': 'Namba ya uthibitisho',
+    },
+    'Confirm': {
+      'en': 'Confirm',
+      'sw': 'Thibitisha',
+    },
+    'Send a new code': {
+      'en': 'Send a new code',
+      'sw': 'Tuma namba mpya',
+    },
+    'Send a new code in': {
+      'en': 'Send a new code in',
+      'sw': 'Tuma namba mpya baada ya',
+    },
+    'We sent a new code.': {
+      'en': 'We sent a new code.',
+      'sw': 'Tumetuma namba mpya.',
+    },
+    'Enter your current password.': {
+      'en': 'Enter your current password.',
+      'sw': 'Weka nenosiri lako la sasa.',
+    },
+    'The new password needs at least 8 characters.': {
+      'en': 'The new password needs at least 8 characters.',
+      'sw': 'Nenosiri jipya linahitaji angalau herufi 8.',
+    },
+    'The new passwords do not match.': {
+      'en': 'The new passwords do not match.',
+      'sw': 'Manenosiri mapya hayafanani.',
+    },
+    'Enter a valid email address.': {
+      'en': 'Enter a valid email address.',
+      'sw': 'Weka barua pepe sahihi.',
+    },
+    'This is already your email.': {
+      'en': 'This is already your email.',
+      'sw': 'Hii tayari ni barua pepe yako.',
+    },
+    'Enter a valid phone number.': {
+      'en': 'Enter a valid phone number.',
+      'sw': 'Weka namba sahihi ya simu.',
+    },
+    'Password changed.': {
+      'en': 'Password changed.',
+      'sw': 'Nenosiri limebadilishwa.',
+    },
+    'Email changed.': {
+      'en': 'Email changed.',
+      'sw': 'Barua pepe imebadilishwa.',
+    },
+    'Phone number changed.': {
+      'en': 'Phone number changed.',
+      'sw': 'Namba ya simu imebadilishwa.',
+    },
 
     // Sign-up
     'Create account': {
@@ -209,13 +335,11 @@ class Tr {
       'en': 'Shops & Multi-Shop Tracking',
       'sw': 'Maduka na Ufuatiliaji wa Maduka'
     },
+    'Subscription': {'en': 'Subscription', 'sw': 'Kifurushi'},
+    'Shops': {'en': 'Shops', 'sw': 'Maduka'},
+    'Shop branch': {'en': 'Shop branch', 'sw': 'Tawi la duka'},
     'Add Shop Branch': {'en': 'Add Shop Branch', 'sw': 'Ongeza Duka Jipya'},
     'Active Shop': {'en': 'Active Shop', 'sw': 'Duka la Sasa'},
-    'Shop Name': {'en': 'Shop Name', 'sw': 'Jina la Duka'},
-    'Location (optional)': {
-      'en': 'Location (optional)',
-      'sw': 'Eneo la Duka (mfn. Kariakoo)'
-    },
 
     // Till & POS
     'Search name or SKU': {'en': 'Search name or SKU', 'sw': 'Tafuta jina au SKU'},
@@ -224,9 +348,14 @@ class Tr {
       'sw': 'Tafuta jina au SKU kuongeza bidhaa'
     },
     'Selected Items': {'en': 'Selected Items', 'sw': 'Bidhaa Zilizochaguliwa'},
-    'Browse Catalog': {'en': 'Browse Catalog', 'sw': 'Tazama Bidhaa Zote'},
-    'Complete Sale': {'en': 'Complete Sale', 'sw': 'Kamilisha Mauzo'},
-    'Clear': {'en': 'Clear', 'sw': 'Futa Cart'},
+    'Complete sale': {'en': 'Complete sale', 'sw': 'Kamilisha mauzo'},
+    'Payment': {'en': 'Payment', 'sw': 'Malipo'},
+    'Total amount': {'en': 'Total amount', 'sw': 'Jumla ya malipo'},
+    'Confirm payment': {'en': 'Confirm payment', 'sw': 'Thibitisha malipo'},
+    'Send payment request': {
+      'en': 'Send payment request',
+      'sw': 'Tuma ombi la malipo',
+    },
     'Add More Items': {'en': 'Add More Items', 'sw': 'Ongeza Bidhaa Zaidi'},
     'Out of stock': {'en': 'Out of stock', 'sw': 'Imekwisha akibani'},
     'Low': {'en': 'Low', 'sw': 'Pungufu'},
@@ -253,9 +382,10 @@ class Tr {
     'Save': {'en': 'Save', 'sw': 'Hifadhi'},
     'Cancel': {'en': 'Cancel', 'sw': 'Ghairi'},
     'Current password': {'en': 'Current password', 'sw': 'Nenosiri la sasa'},
-    'New password (at least 8 characters)': {
-      'en': 'New password (at least 8 characters)',
-      'sw': 'Nenosiri jipya (tarakimu 8+)'
+    'New password': {'en': 'New password', 'sw': 'Nenosiri jipya'},
+    'At least 8 characters': {
+      'en': 'At least 8 characters',
+      'sw': 'Angalau herufi 8',
     },
     'Repeat new password': {'en': 'Repeat new password', 'sw': 'Rudia nenosiri jipya'},
   };

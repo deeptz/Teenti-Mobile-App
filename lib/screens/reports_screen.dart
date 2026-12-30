@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 
@@ -121,20 +122,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   padding: const EdgeInsets.only(left: 4, top: 2),
                   child: Text(
                     '${fmtApiDate(_from)} to ${fmtApiDate(_to)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
               if (me.shops.length > 1 && me.user.shopId == null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: DropdownButton<int?>(
+                    style: Theme.of(context).textTheme.bodyMedium,
                     value: _shopId,
                     items: [
                       const DropdownMenuItem<int?>(
                           value: null, child: Text('All shops')),
                       for (final s in me.shops)
                         DropdownMenuItem<int?>(
-                            value: s.id, child: Text(s.name)),
+                            value: s.id, child: Text(titleCase(s.name))),
                     ],
                     onChanged: (v) {
                       _shopId = v;
@@ -175,13 +177,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
         children: [
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            childAspectRatio: 2.1,
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
+          StatGrid(
             children: [
               StatTile('Sales', '${jnum(totals['sales']).round()}'),
               StatTile('Revenue', money(jnum(totals['revenue']))),
@@ -206,7 +202,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 leading: const Icon(Icons.warning_amber_rounded),
                 title: Text(
                   '${jnum(alerts['low_stock']).round()} low on stock · ${jnum(alerts['out_of_stock']).round()} out of stock',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
             ),
@@ -230,9 +225,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 (r['date']?.toString() ?? '').length >= 10
                                     ? '${r['date'].toString().substring(8, 10)}/${r['date'].toString().substring(5, 7)}'
                                     : '',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: theme.textTheme.labelMedium,
                               ),
                             ),
                             Expanded(
@@ -244,17 +237,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             SizedBox(
-                              width: 100,
-                              child: Text(
-                                money(jnum(r['revenue'])),
-                                textAlign: TextAlign.end,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  fontFeatures: [
-                                    FontFeature.tabularFigures()
-                                  ],
+                              width: MediaQuery.textScalerOf(context).scale(108),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  money(jnum(r['revenue'])),
+                                  style: theme.textTheme.titleSmall?.tabular,
                                 ),
                               ),
                             ),
@@ -279,18 +270,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 itemBuilder: (_, i) {
                   final r = top[i];
                   return ListTile(
-                    title: Text('${r['name']}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    title: Text('${r['name']}'),
                     subtitle: Text(
                       '${qtyText(jnum(r['qty']))} ${r['unit'] ?? ''} · ${jnum(r['sales']).round()} sales'
                       '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}',
                     ),
                     trailing: Text(
                       money(jnum(r['revenue'])),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: theme.textTheme.titleSmall?.tabular,
                     ),
                   );
                 },
@@ -310,15 +297,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 itemBuilder: (_, i) {
                   final r = byMethod[i];
                   return ListTile(
-                    title: Text(me.paymentLabel('${r['payment_method']}'),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    title: Text(me.paymentLabel('${r['payment_method']}')),
                     subtitle: Text('${jnum(r['sales']).round()} sales'),
                     trailing: Text(
                       money(jnum(r['revenue'])),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: theme.textTheme.titleSmall?.tabular,
                     ),
                   );
                 },
@@ -338,16 +321,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 itemBuilder: (_, i) {
                   final r = byShop[i];
                   return ListTile(
-                    title: Text('${r['name']}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    title: Text(titleCase('${r['name']}')),
                     subtitle: Text('${jnum(r['sales']).round()} sales'
                         '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}'),
                     trailing: Text(
                       money(jnum(r['revenue'])),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
+                      style: theme.textTheme.titleSmall?.tabular,
                     ),
                   );
                 },

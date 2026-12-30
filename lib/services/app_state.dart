@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/settings_store.dart';
 import '../models/models.dart';
 import 'api_service.dart';
 
@@ -24,6 +25,7 @@ class AppState extends ChangeNotifier {
 
   final ApiService api;
   final ApiClient client;
+  final SettingsStore _settings = SettingsStore();
 
   /// True while the saved token is being checked at app start.
   bool starting = true;
@@ -54,10 +56,23 @@ class AppState extends ChangeNotifier {
   void setThemeMode(ThemeMode mode) {
     themeMode = mode;
     notifyListeners();
+    unawaited(_settings.writeTheme(mode == ThemeMode.dark ? 'dark' : 'light'));
   }
 
   void setLanguage(String lang) {
     language = lang;
+    notifyListeners();
+    unawaited(_settings.writeLanguage(lang));
+  }
+
+  /// The theme and language chosen last time on this phone.
+  Future<void> _loadSettings() async {
+    final (theme, lang) =
+        await (_settings.readTheme(), _settings.readLanguage()).wait;
+    if (theme != null) {
+      themeMode = theme == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    }
+    if (lang == 'en' || lang == 'sw') language = lang!;
     notifyListeners();
   }
 
@@ -87,6 +102,7 @@ class AppState extends ChangeNotifier {
     startError = null;
     notifyListeners();
 
+    await _loadSettings();
     final saved = await client.tokens.read();
     if (saved == null) {
       starting = false;
@@ -254,10 +270,6 @@ class AppState extends ChangeNotifier {
     products = [];
     notifyListeners();
     await loadProducts();
-  }
-
-  Future<void> addShop(String name) async {
-    await refreshMe();
   }
 
   // ------------------------------------------------------------- products

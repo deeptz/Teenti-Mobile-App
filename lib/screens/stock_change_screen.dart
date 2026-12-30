@@ -100,34 +100,47 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
     final p = widget.product;
     const number = TextInputType.numberWithOptions(decimal: true);
     final canTransfer = _shops.length > 1;
+    final narrow = MediaQuery.sizeOf(context).width <
+        MediaQuery.textScalerOf(context).scale(360);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Stock: ${p.name}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
+          // Narrow phones and large system text leave no room for the icons:
+          // the words would break.
           SegmentedButton<String>(
+            showSelectedIcon: !narrow,
             segments: [
-              const ButtonSegment(
+              ButtonSegment(
                 value: 'restock',
-                label: Text('Restock'),
-                icon: Icon(Icons.add_shopping_cart_rounded),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Restock'),
+                ),
+                icon: narrow ? null : const Icon(Icons.add_shopping_cart_rounded),
               ),
-              const ButtonSegment(
+              ButtonSegment(
                 value: 'count',
-                label: Text('Count'),
-                icon: Icon(Icons.pin_outlined),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Count'),
+                ),
+                icon: narrow ? null : const Icon(Icons.pin_outlined),
               ),
               ButtonSegment(
                 value: 'transfer',
-                label: const Text('Transfer'),
-                icon: const Icon(Icons.swap_horiz_rounded),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Transfer'),
+                ),
+                icon: narrow ? null : const Icon(Icons.swap_horiz_rounded),
                 enabled: canTransfer,
               ),
             ],
@@ -157,7 +170,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                         'Stock take: type the real number on the shelf.',
                       _ => 'Move stock from one shop to another.',
                     },
-                    style: const TextStyle(fontSize: 13),
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
               ],
@@ -166,6 +179,8 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           const SizedBox(height: 16),
           if (_shops.length > 1)
             DropdownButtonFormField<int>(
+              isExpanded: true,
+              style: Theme.of(context).textTheme.bodyMedium,
               value: _shopId,
               decoration: InputDecoration(
                 labelText: _type == 'transfer' ? 'From shop' : 'Shop',
@@ -176,7 +191,9 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                   DropdownMenuItem(
                     value: s.id,
                     child: Text(
-                      '${s.name} (${qtyText(_stockIn(s.id))} ${p.unit})',
+                      '${titleCase(s.name)} (${qtyText(_stockIn(s.id))} ${p.unit})',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
@@ -191,6 +208,8 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           if (_type == 'transfer') ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              isExpanded: true,
+              style: Theme.of(context).textTheme.bodyMedium,
               value: _toShopId,
               decoration: const InputDecoration(
                 labelText: 'To shop',
@@ -198,7 +217,14 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
               ),
               items: [
                 for (final s in _shops.where((s) => s.id != _shopId))
-                  DropdownMenuItem(value: s.id, child: Text(s.name)),
+                  DropdownMenuItem(
+                    value: s.id,
+                    child: Text(
+                      titleCase(s.name),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
               onChanged: (v) {
                 HapticFeedback.selectionClick();
@@ -208,6 +234,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           ],
           const SizedBox(height: 12),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _qty,
             keyboardType: number,
             decoration: InputDecoration(
@@ -222,6 +249,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
             if (appState.can('costs.view')) ...[
               const SizedBox(height: 12),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _unitCost,
                 keyboardType: number,
                 decoration: InputDecoration(
@@ -251,6 +279,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           ],
           const SizedBox(height: 12),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _note,
             decoration: const InputDecoration(
               labelText: 'Note (optional)',

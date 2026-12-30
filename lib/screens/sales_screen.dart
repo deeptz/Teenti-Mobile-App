@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -125,6 +126,7 @@ class _SalesScreenState extends State<SalesScreen> {
           child: Column(
             children: [
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _search,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _load(),
@@ -179,6 +181,7 @@ class _SalesScreenState extends State<SalesScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: DropdownButton<int?>(
+                      style: Theme.of(context).textTheme.bodyMedium,
                       value: _shopId,
                       hint: const Text('All shops'),
                       items: [
@@ -186,7 +189,7 @@ class _SalesScreenState extends State<SalesScreen> {
                             value: null, child: Text('All shops')),
                         for (final s in shops)
                           DropdownMenuItem<int?>(
-                              value: s.id, child: Text(s.name)),
+                              value: s.id, child: Text(titleCase(s.name))),
                       ],
                       onChanged: (v) {
                         _shopId = v;
@@ -231,9 +234,7 @@ class _SalesScreenState extends State<SalesScreen> {
           child: Text(
             dateHeader.toUpperCase(),
             style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.bold,
               color: theme.colorScheme.primary,
-              letterSpacing: 1,
             ),
           ),
         ),
@@ -242,7 +243,7 @@ class _SalesScreenState extends State<SalesScreen> {
         final details = [
           fmtDateTime(s.createdAt),
           if ((s.shopName ?? '').isNotEmpty && me.shops.length > 1)
-            s.shopName!,
+            titleCase(s.shopName!),
           me.paymentLabel(s.paymentMethod),
           if ((s.customerName ?? '').isNotEmpty) s.customerName!,
         ].join(' · ');
@@ -253,53 +254,54 @@ class _SalesScreenState extends State<SalesScreen> {
             child: ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              title: Row(
+              title: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    s.receiptNo,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  if (s.isVoided) ...[
-                    const SizedBox(width: 8),
+                  Text(s.receiptNo),
+                  if (s.isVoided)
                     Pill('VOIDED', color: theme.colorScheme.error),
-                  ],
                 ],
               ),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   details,
-                  style: TextStyle(
-                    fontSize: 12,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    money(s.total),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      decoration:
-                          s.isVoided ? TextDecoration.lineThrough : null,
-                      color: s.isVoided ? theme.colorScheme.error : null,
-                    ),
-                  ),
-                  if (s.profit != null)
-                    Text(
-                      'Profit ${money(s.profit!)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.green.shade700,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+              // Shrinks to fit the row with large system text.
+              trailing: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        money(s.total),
+                        style: theme.textTheme.titleSmall?.tabular.copyWith(
+                          decoration:
+                              s.isVoided ? TextDecoration.lineThrough : null,
+                          color: s.isVoided ? theme.colorScheme.error : null,
+                        ),
                       ),
-                    ),
-                ],
+                      if (s.profit != null)
+                        Text(
+                          'Profit ${money(s.profit!)}',
+                          style: theme.textTheme.labelMedium?.tabular.copyWith(
+                            color: Colors.green.shade700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
               onTap: () => _open(s),
             ),

@@ -102,7 +102,7 @@ class _CheckEmailScreenState extends State<CheckEmailScreen> {
                   Text(
                     widget.email,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -115,9 +115,8 @@ class _CheckEmailScreenState extends State<CheckEmailScreen> {
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: theme.textTheme.titleSmall?.copyWith(
                         color: theme.colorScheme.error,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],

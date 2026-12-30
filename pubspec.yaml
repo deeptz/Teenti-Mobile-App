@@ -29,6 +29,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - Assets/networks/
 
 flutter_native_splash:
   color: "#D84D1F"

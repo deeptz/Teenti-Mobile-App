@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -140,9 +141,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
                 ? 'Payment received. Recording the sale…'
                 : 'Waiting for customer PIN prompt…',
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: theme.textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           Container(
@@ -153,16 +152,14 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
             ),
             child: Text(
               '${p.networkLabel ?? p.network} · ${p.phone}',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              style: theme.textTheme.titleSmall,
             ),
           ),
           const SizedBox(height: 16),
           Text(
             money(p.amount),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
+            style: theme.textTheme.headlineMedium?.tabular.copyWith(
               color: theme.colorScheme.primary,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 28),
@@ -224,9 +221,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
           const SizedBox(height: 20),
           Text(
             'Stopped waiting',
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            style: theme.textTheme.titleLarge,
           ),
           const SizedBox(height: 12),
           Text(
@@ -264,7 +259,6 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
           Text(
             'Payment failed',
             style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.bold,
               color: theme.colorScheme.error,
             ),
           ),
@@ -285,7 +279,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mobile Money', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Mobile Money'),
       ),
       body: SafeArea(
         child: Center(
@@ -337,9 +331,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+                  style: theme.textTheme.titleSmall?.copyWith(
                     color: active || done
                         ? theme.colorScheme.onSurface
                         : theme.colorScheme.onSurfaceVariant,
@@ -347,8 +339,7 @@ class _PaymentWaitScreenState extends State<PaymentWaitScreen> {
                 ),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),

@@ -93,28 +93,33 @@ String toInternational(String phone) {
   return d;
 }
 
-/// Suggests the mobile money network from the number prefix. The cashier must
-/// still confirm it, because customers can move numbers between networks.
+/// Detects the mobile money network from the number prefix, or null when the
+/// prefix has none (TTCL's 73, or a number that is too short). The cashier can
+/// still change it, because customers can move numbers between networks.
+///
+/// Prefixes: Google's libphonenumber, resources/carrier/en/255.txt (Dec 2026).
 String? guessNetwork(String phone) {
   var d = digitsOnly(phone);
   if (d.startsWith('255')) d = d.substring(3);
   if (d.startsWith('0')) d = d.substring(1);
   if (d.length < 2) return null;
-  switch (d.substring(0, 2)) {
-    case '74':
-    case '75':
-    case '76':
-      return 'mpesa';
-    case '71':
-    case '65':
-    case '67':
-      return 'mixx';
-    case '68':
-    case '69':
-    case '78':
-      return 'airtel';
-    case '62':
-      return 'halopesa';
-  }
-  return null;
+  return switch (d.substring(0, 2)) {
+    '72' || '74' || '75' || '76' || '79' => 'mpesa', // Vodacom
+    '65' || '67' || '70' || '71' || '77' => 'mixx', // Yas (was Tigo, Zantel)
+    '60' || '66' || '68' || '69' || '78' => 'airtel',
+    '61' || '62' || '63' => 'halopesa', // Halotel (Viettel)
+    _ => null,
+  };
+}
+
+/// A shop name with a capital on every word: "main shop" and "MAIN SHOP" are
+/// both shown as "Main Shop". Capitals inside a mixed name are kept ("ABC Duka").
+String titleCase(String name) {
+  final text = name.trim();
+  final shouting = text == text.toUpperCase();
+  return text.split(RegExp(r'\s+')).map((w) {
+    if (w.isEmpty) return w;
+    final rest = w.substring(1);
+    return w[0].toUpperCase() + (shouting ? rest.toLowerCase() : rest);
+  }).join(' ');
 }

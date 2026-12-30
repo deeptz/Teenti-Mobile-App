@@ -89,12 +89,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           children: [
             Text(
               'New Category',
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             TextField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: c,
               autofocus: true,
               decoration: const InputDecoration(
@@ -228,7 +227,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       appBar: AppBar(
         title: Text(
           _isEdit ? 'Edit Product' : 'Add Product',
-          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Form(
@@ -237,6 +235,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _name,
               decoration: const InputDecoration(
                 labelText: 'Name',
@@ -246,6 +245,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _sku,
               decoration: const InputDecoration(
                 labelText: 'SKU / Barcode (optional)',
@@ -257,6 +257,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int?>(
+                    isExpanded: true,
+                    style: Theme.of(context).textTheme.bodyMedium,
                     value: _categories.any((c) => c.id == _categoryId)
                         ? _categoryId
                         : null,
@@ -269,7 +271,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                           value: null, child: Text('None')),
                       for (final c in _categories)
                         DropdownMenuItem<int?>(
-                            value: c.id, child: Text(c.name)),
+                          value: c.id,
+                          child: Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
                     onChanged: (v) {
                       HapticFeedback.selectionClick();
@@ -287,6 +295,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _unit,
               decoration: const InputDecoration(
                 labelText: 'Unit',
@@ -296,6 +305,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _selling,
               keyboardType: number,
               decoration: const InputDecoration(
@@ -309,6 +319,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             if (_canSeeCosts) ...[
               const SizedBox(height: 12),
               TextFormField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _buying,
                 keyboardType: number,
                 decoration: const InputDecoration(
@@ -320,6 +331,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ],
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _reorder,
               keyboardType: number,
               decoration: const InputDecoration(
@@ -350,10 +362,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: TextField(
+                    style: Theme.of(context).textTheme.bodyMedium,
                     controller: _opening[s.id],
                     keyboardType: number,
                     decoration: InputDecoration(
-                      labelText: s.name,
+                      labelText: titleCase(s.name),
                       prefixIcon: const Icon(Icons.storefront_rounded),
                     ),
                   ),

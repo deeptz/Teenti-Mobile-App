@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
+import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -263,6 +264,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
+          style: Theme.of(context).textTheme.bodyMedium,
           controller: c,
           enabled: !_busy,
           keyboardType: keyboard,
@@ -282,8 +284,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Widget _formView(BuildContext context, List<PackageOffer> packages) {
     final theme = Theme.of(context);
-    final muted = TextStyle(
-      fontSize: 13,
+    final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Center(
@@ -314,6 +315,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ? null
                             : tr('Enter a valid email')),
                 TextFormField(
+                  style: Theme.of(context).textTheme.bodyMedium,
                   controller: _password,
                   enabled: !_busy,
                   obscureText: _hide,
@@ -354,7 +356,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     tr('I accept the Terms and Conditions and the Privacy Policy'),
-                    style: const TextStyle(fontSize: 14),
+                    style: theme.textTheme.bodyMedium,
                   ),
                 ),
                 Wrap(
@@ -373,9 +375,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _error!,
-                    style: TextStyle(
+                    style: theme.textTheme.titleSmall?.copyWith(
                       color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   if (_errorCode == 'email_in_use')
@@ -477,22 +478,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       children: [
                         Text(p.name,
                             style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
+                                Theme.of(context).textTheme.titleSmall),
                         const SizedBox(height: 2),
                         Text(
                           '${p.currency} ${groupedInt(p.pricePerMonth)} ${tr('per month')}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
+                          style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
                             color: scheme.primary,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(limits, style: const TextStyle(fontSize: 13)),
+                        Text(limits, style: Theme.of(context).textTheme.bodyMedium),
                         if (p.description.isNotEmpty)
                           Text(
                             p.description,
-                            style: TextStyle(
-                              fontSize: 13,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
