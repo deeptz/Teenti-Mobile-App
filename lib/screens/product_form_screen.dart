@@ -308,10 +308,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
               controller: _selling,
               keyboardType: number,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Selling price (TZS)',
                 prefixText: 'TZS ',
-                prefixIcon: Icon(Icons.sell_outlined),
+                prefixIcon: const Icon(Icons.sell_outlined),
+                helperText: !vatRegistered || _vatExempt
+                    ? null
+                    : appState.me!.business.pricesIncludeVat
+                        ? 'What the customer pays, VAT included'
+                        : 'VAT is added to this price',
               ),
               validator: _price,
             ),

@@ -20,6 +20,8 @@ void toast(BuildContext context, String message, {SnackBarAction? action}) {
         action: action,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
+        // Otherwise Flutter keeps a message with a button until it is tapped.
+        persist: false,
       ),
     );
 }
@@ -348,7 +350,7 @@ class HeroStat extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: t.bodyMedium?.copyWith(color: muted)),
+        Text(label, style: t.titleSmall),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,

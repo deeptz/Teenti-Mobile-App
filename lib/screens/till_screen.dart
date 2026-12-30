@@ -23,7 +23,7 @@ class TillScreen extends StatefulWidget {
 class _TillScreenState extends State<TillScreen> {
   final _search = TextEditingController();
   Payment? _pending;
-  TillViewMode _viewMode = TillViewMode.cart;
+  TillViewMode _viewMode = TillViewMode.catalog;
 
   @override
   void initState() {
@@ -71,7 +71,11 @@ class _TillScreenState extends State<TillScreen> {
     if (err != null) {
       toast(context, err);
     } else {
-      setState(() => _viewMode = TillViewMode.cart);
+      // Stay on the products, ready for the next item.
+      setState(() {
+        _search.clear();
+        _viewMode = TillViewMode.catalog;
+      });
     }
   }
 
@@ -154,12 +158,16 @@ class _TillScreenState extends State<TillScreen> {
       toast(context, 'Enter a valid quantity.');
       return;
     }
+    if (q <= 0) {
+      _removeLineWithUndo(line);
+      return;
+    }
     final err = appState.setQty(line, q);
     if (err != null) {
       toast(context, err);
       return;
     }
-    if (canPrice && q > 0) {
+    if (canPrice) {
       final p = double.tryParse(price.text.replaceAll(',', '').trim());
       appState.setPrice(
           line, (p == null || p == line.product.sellingPrice) ? null : p);
@@ -167,9 +175,9 @@ class _TillScreenState extends State<TillScreen> {
   }
 
   void _removeLineWithUndo(CartLine line) {
-    final oldQty = line.qty;
-    final oldUnitPrice = line.unitPrice;
-    appState.setQty(line, 0);
+    final index = appState.cart.indexOf(line);
+    final shop = appState.currentShop?.id;
+    appState.removeLine(line);
     HapticFeedback.mediumImpact();
 
     toast(
@@ -178,10 +186,9 @@ class _TillScreenState extends State<TillScreen> {
       action: SnackBarAction(
         label: 'Undo',
         onPressed: () {
-          appState.addToCart(line.product);
-          appState.setQty(line, oldQty);
-          if (oldUnitPrice != null) {
-            appState.setPrice(line, oldUnitPrice);
+          // Not into the cart of another shop.
+          if (appState.currentShop?.id == shop) {
+            appState.restoreLine(line, index);
           }
         },
       ),
@@ -299,14 +306,14 @@ class _TillScreenState extends State<TillScreen> {
                           ButtonSegment<TillViewMode>(
                             value: TillViewMode.cart,
                             label: Text(
-                              '${tr('Selected Items')} (${appState.cart.length})',
+                              '${tr('Cart')} (${appState.cart.length})',
                             ),
                             icon: const Icon(Icons.shopping_cart_rounded),
                           ),
                           ButtonSegment<TillViewMode>(
                             value: TillViewMode.catalog,
-                            label: Text(tr('Add More Items')),
-                            icon: const Icon(Icons.add_rounded),
+                            label: Text(tr('Products')),
+                            icon: const Icon(Icons.grid_view_rounded),
                           ),
                         ],
                         selected: {_viewMode},
@@ -330,6 +337,12 @@ class _TillScreenState extends State<TillScreen> {
   Widget _cartListContent(BuildContext context) {
     final cart = appState.cart;
     final theme = Theme.of(context);
+    // Smaller than a normal icon button, but still easy to hit.
+    final small = IconButton.styleFrom(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(38),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
 
     return Container(
       margin: const EdgeInsets.all(12),
@@ -377,7 +390,7 @@ class _TillScreenState extends State<TillScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          money(l.unitPrice ?? l.product.sellingPrice),
+                          '${money(l.price)} · ${l.product.unit}',
                           style: theme.textTheme.bodySmall?.tabular.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -385,40 +398,62 @@ class _TillScreenState extends State<TillScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline_rounded),
-                    iconSize: 24,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      appState.setQty(l, l.qty - 1);
-                    },
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _editLine(l),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.grey.shade300),
+                  const SizedBox(width: 8),
+                  // The line's total, centered below its quantity.
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.remove_circle_outline_rounded),
+                            iconSize: 20,
+                            style: small,
+                            onPressed: () {
+                              if (l.qty <= 1) {
+                                _removeLineWithUndo(l);
+                                return;
+                              }
+                              HapticFeedback.lightImpact();
+                              appState.setQty(l, l.qty - 1);
+                            },
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => _editLine(l),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.grey.shade300),
+                              ),
+                              child: Text(
+                                qtyText(l.qty),
+                                style: theme.textTheme.labelMedium?.tabular,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.add_circle_outline_rounded),
+                            iconSize: 20,
+                            style: small,
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              final err = appState.setQty(l, l.qty + 1);
+                              if (err != null) toast(context, err);
+                            },
+                          ),
+                        ],
                       ),
-                      child: Text(
-                        '${qtyText(l.qty)} ${l.product.unit}',
+                      Text(
+                        money(l.total),
                         style: theme.textTheme.titleSmall?.tabular,
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline_rounded),
-                    iconSize: 24,
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      final err = appState.setQty(l, l.qty + 1);
-                      if (err != null) toast(context, err);
-                    },
+                    ],
                   ),
                 ],
               ),
@@ -432,6 +467,9 @@ class _TillScreenState extends State<TillScreen> {
   Widget _tile(BuildContext context, Product p) {
     final scheme = Theme.of(context).colorScheme;
     final out = p.outOfStock;
+    final inCart = appState.cart
+        .where((l) => l.product.id == p.id)
+        .fold(0.0, (sum, l) => sum + l.qty);
     final color = out
         ? scheme.error
         : p.lowStock
@@ -448,13 +486,41 @@ class _TillScreenState extends State<TillScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                p.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: out ? scheme.onSurface.withValues(alpha: 0.5) : null,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: out
+                            ? scheme.onSurface.withValues(alpha: 0.5)
+                            : null,
+                      ),
+                    ),
+                  ),
+                  if (inCart > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: scheme.primary,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '× ${qtyText(inCart)}',
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelMedium
+                            ?.tabular
+                            .copyWith(color: scheme.onPrimary),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const Spacer(),
               Row(
@@ -520,43 +586,21 @@ class _TillScreenState extends State<TillScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!hasItems)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.touch_app_outlined,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        appState.language == 'sw'
-                            ? 'Chagua bidhaa juu kuanza mauzo'
-                            : 'Tap any product above to start a sale',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             FilledButton(
               // The main button of the sale is larger than the others.
               style: FilledButton.styleFrom(
-                textStyle: theme.textTheme.titleMedium,
+                textStyle: theme.textTheme.titleMedium?.tabular,
               ),
               onPressed: hasItems ? _charge : null,
-              child: Text(
-                hasItems
-                    ? tr('Complete sale')
-                    : (appState.language == 'sw'
-                        ? 'Chagua bidhaa kwanza'
-                        : 'Select items to proceed'),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  hasItems
+                      ? '${tr('Complete sale')} · ${money(appState.cartTotal)}'
+                      : (appState.language == 'sw'
+                          ? 'Chagua bidhaa kwanza'
+                          : 'Select items to proceed'),
+                ),
               ),
             ),
           ],

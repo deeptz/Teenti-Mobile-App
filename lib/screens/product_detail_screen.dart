@@ -239,7 +239,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 kv('Unit', p.unit),
                 const Divider(height: 12),
                 kv('Selling price', money(p.sellingPrice), isBold: true),
-                if (p.buyingPrice != null) ...[
+                if (appState.can('costs.view') && p.buyingPrice != null) ...[
                   const Divider(height: 12),
                   kv('Buying price', money(p.buyingPrice!)),
                 ],

@@ -352,6 +352,9 @@ class CartLine {
   /// Only used by people with `products.edit`. Null = the listed price.
   double? unitPrice;
 
+  double get price => unitPrice ?? product.sellingPrice;
+  double get total => price * qty;
+
   Map<String, dynamic> toJson() => {
     'product_id': product.id,
     'qty': qty,

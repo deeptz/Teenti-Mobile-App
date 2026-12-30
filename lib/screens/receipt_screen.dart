@@ -239,7 +239,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         );
 
     final shopLine = [
-      if (s.shop != null) s.shop!.name,
+      if (s.shop != null) titleCase(s.shop!.name),
       if ((s.shop?.location ?? '').isNotEmpty) s.shop!.location!,
     ].join(' · ');
 
@@ -296,7 +296,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          b.name,
+                          titleCase(b.name),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.titleLarge,
                         ),
@@ -308,21 +308,18 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        if ((b.tin ?? '').isNotEmpty ||
-                            (b.vrn ?? '').isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              [
-                                if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
-                                if ((b.vrn ?? '').isNotEmpty) 'VRN ${b.vrn}',
-                              ].join('   '),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.labelMedium,
-                            ),
+                        // Always there, also when the business has no TIN yet.
+                        for (final line in taxLines(b))
+                          Text(
+                            line,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelMedium,
                           ),
                         const Divider(height: 28),
-                        row('Receipt ${s.receiptNo}', fmtDateTime(s.createdAt)),
+                        Text('Receipt Details', style: bold),
+                        const SizedBox(height: 4),
+                        row('Receipt no.', s.receiptNo),
+                        row('Date and time', fmtDateTime(s.createdAt)),
                         if ((s.seller ?? '').isNotEmpty)
                           row('Served by', s.seller!),
                         if ((s.customer.name ?? '').isNotEmpty)
@@ -352,16 +349,18 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                             ),
                           ),
                         const Divider(height: 28),
-                        if (b.vatRegistered) ...[
-                          row('Subtotal (excl. VAT)', money(s.subtotal)),
-                          row('VAT ${qtyText(s.vatRate)}%', money(s.vatTotal)),
-                          const SizedBox(height: 4),
-                        ],
                         row(
                           'TOTAL',
                           money(s.total),
                           style: theme.textTheme.titleMedium?.tabular,
                         ),
+                        // What the total is made of; VAT is not added to it.
+                        if (b.vatRegistered) ...[
+                          const SizedBox(height: 4),
+                          row('VAT included (${qtyText(s.vatRate)}%)',
+                              money(s.vatTotal)),
+                          row('Amount without VAT', money(s.subtotal)),
+                        ],
                         if (hasExempt) ...[
                           const SizedBox(height: 4),
                           Text(

@@ -112,7 +112,7 @@ String? guessNetwork(String phone) {
   };
 }
 
-/// A shop name with a capital on every word: "main shop" and "MAIN SHOP" are
+/// A shop or business name with a capital on every word: "main shop" and "MAIN SHOP" are
 /// both shown as "Main Shop". Capitals inside a mixed name are kept ("ABC Duka").
 String titleCase(String name) {
   final text = name.trim();

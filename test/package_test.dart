@@ -12,6 +12,7 @@ import 'package:teenti_app/screens/package_screen.dart';
 import 'package:teenti_app/screens/payment_wait_screen.dart';
 import 'package:teenti_app/services/app_state.dart';
 import 'package:teenti_app/widgets/package_widgets.dart';
+import 'package:teenti_app/widgets/shop_picker.dart';
 
 const unpaidMessage = 'Server says the package is not paid.';
 
@@ -47,13 +48,12 @@ Map<String, dynamic> meJson() => {
         'email': email,
         'role': role,
         'role_label': role,
+        'shop_id': staffShop,
       },
       'permissions': permissions,
       'business': {'name': 'Test Shop'},
       'package': package,
-      'shops': [
-        {'id': 1, 'name': 'Main Shop'}
-      ],
+      'shops': shops,
       'payment_methods': [
         {'value': 'cash', 'label': 'Cash'}
       ],
@@ -69,6 +69,12 @@ final productJson = {
   'stock': 10,
   'stock_status': 'in_stock',
 };
+
+Map<String, dynamic>? summary;
+List<Map<String, String>> productQueries = [];
+List<Map<String, dynamic>> shops = [];
+int? staffShop;
+List<String?> askedShops = [];
 
 Future<http.Response> server(http.Request r) async {
   http.Response ok(Object? data) =>
@@ -104,7 +110,14 @@ Future<http.Response> server(http.Request r) async {
     }
     return ok({});
   }
-  if (path == '/products') return ok([productJson]);
+  if (path == '/products') {
+    productQueries.add(r.url.queryParameters);
+    return ok([productJson]);
+  }
+  if (path == '/reports/summary' || (path == '/sales' && r.method == 'GET')) {
+    askedShops.add(r.url.queryParameters['shop_id']);
+  }
+  if (path == '/reports/summary' && summary != null) return ok(summary);
   if (path == '/sales/quote') {
     return ok({'items': [], 'subtotal': 3200, 'vat_total': 0, 'total': 3200});
   }
@@ -137,6 +150,13 @@ void main() {
     codes = false;
     email = 'neema@example.com';
     codeCalls = [];
+    summary = null;
+    productQueries = [];
+    staffShop = null;
+    askedShops = [];
+    shops = [
+      {'id': 1, 'name': 'Main Shop'}
+    ];
   });
 
   Future<void> start(WidgetTester t) async {
@@ -437,7 +457,7 @@ void main() {
     await start(t);
     appState.addToCart(appState.products.first);
     await t.pumpAndSettle();
-    await t.tap(find.text('Complete sale'));
+    await t.tap(find.textContaining('Complete sale'));
     await t.pumpAndSettle();
     final charge = find.descendant(
         of: find.byType(PaymentSheet), matching: find.byType(FilledButton));
@@ -493,6 +513,223 @@ void main() {
     await t.pump(const Duration(seconds: 5));
     expect(find.byType(PaymentWaitScreen), findsOneWidget);
     expect(paymentPolls, greaterThan(polls));
+    await finish(t);
+  });
+
+  testWidgets('business details: for everyone, only the owner can edit',
+      (t) async {
+    for (final (who, found) in [
+      ('owner', findsOneWidget),
+      ('manager', findsNothing),
+    ]) {
+      role = who;
+      await start(t);
+      await openProfile(t);
+      // The test business has no TIN.
+      expect(find.text('Add your TIN', skipOffstage: false), found,
+          reason: who);
+      await t.ensureVisible(find.text('Test Shop'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Test Shop'));
+      await t.pumpAndSettle();
+      expect(find.text('Business details'), findsOneWidget);
+      expect(find.text('Address'), findsOneWidget);
+      expect(find.text('Not added'), findsWidgets);
+      await t.drag(find.byType(ListView).last, const Offset(0, -900));
+      await t.pumpAndSettle();
+      expect(find.text('Not VAT-registered'), findsOneWidget);
+      expect(find.text('Edit business details'), found, reason: who);
+      await finish(t);
+    }
+  });
+
+  testWidgets('dashboard: one main number, five best sellers, no lone shop',
+      (t) async {
+    permissions = ['sell', 'reports.view', 'costs.view'];
+    summary = {
+      'totals': {
+        'sales': 12,
+        'revenue': 90000,
+        'cost': 60000,
+        'profit': 30000,
+      },
+      'daily': [
+        {'date': '2026-12-01', 'revenue': 30000},
+        {'date': '2026-12-03', 'revenue': 60000},
+      ],
+      'top_products': [
+        for (var i = 1; i <= 7; i++)
+          {'name': 'Item $i', 'qty': 1, 'unit': 'pcs', 'revenue': 1000, 'profit': 77}
+      ],
+      'by_payment_method': [
+        {'payment_method': 'cash', 'sales': 12, 'revenue': 90000}
+      ],
+      'by_shop': [
+        {'name': 'main shop', 'sales': 12, 'revenue': 90000}
+      ],
+      'stock_alerts': {'low_stock': 2, 'out_of_stock': 0},
+    };
+    t.view.physicalSize = const Size(1080, 6000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.insights_rounded)));
+    await t.pumpAndSettle();
+    expect(find.text('Revenue today'), findsOneWidget);
+    expect(find.text('12 sales'), findsWidgets);
+    expect(find.text('Profit'), findsOneWidget);
+    expect(find.text('VAT'), findsNothing); // not VAT-registered
+    expect(find.text('2 low on stock'), findsOneWidget);
+    expect(find.text('Best: 03/12/2026'), findsOneWidget);
+    expect(find.text('Shops'), findsNothing);
+    expect(find.text('Item 5'), findsOneWidget);
+    expect(find.textContaining('TZS 77'), findsNothing); // only in total
+    expect(find.text('Item 6'), findsNothing);
+    await t.tap(find.text('Show all 7'));
+    await t.pumpAndSettle();
+    expect(find.text('Item 7'), findsOneWidget);
+    await t.tap(find.text('2 low on stock'));
+    await t.pumpAndSettle();
+    expect(find.text('Stock alerts'), findsOneWidget);
+    expect(find.text('Sukari 1kg'), findsOneWidget);
+    expect(productQueries.last['status'], 'low_stock');
+    await finish(t);
+  });
+
+  testWidgets('dashboard: no cost or profit without costs.view', (t) async {
+    permissions = ['sell', 'reports.view'];
+    summary = {
+      'totals': {'sales': 1, 'revenue': 900, 'cost': 600, 'profit': 300},
+      'top_products': [
+        {'name': 'Item 1', 'qty': 1, 'revenue': 900, 'profit': 300}
+      ],
+    };
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.insights_rounded)));
+    await t.pumpAndSettle();
+    expect(find.text('Revenue today'), findsOneWidget);
+    expect(find.text('Item 1', skipOffstage: false), findsOneWidget);
+    expect(find.text('Cost of goods', skipOffstage: false), findsNothing);
+    expect(find.textContaining(RegExp('profit', caseSensitive: false),
+        skipOffstage: false), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('shop staff only ask for their own shop', (t) async {
+    role = 'staff';
+    staffShop = 2;
+    permissions = ['sell', 'sales.view', 'reports.view'];
+    shops = [
+      {'id': 1, 'name': 'Main Shop'},
+      {'id': 2, 'name': 'Kariakoo'},
+    ];
+    summary = {
+      'totals': {'sales': 0, 'revenue': 0},
+    };
+    await start(t);
+    for (final icon in [Icons.insights_rounded, Icons.receipt_long_rounded]) {
+      await t.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+      await t.pumpAndSettle();
+      expect(find.byType(ShopPicker), findsNothing);
+    }
+    expect(askedShops.length, greaterThanOrEqualTo(2));
+    expect(askedShops.toSet(), {'2'});
+    await finish(t);
+  });
+
+  testWidgets('dashboard: the shop list opens below the field', (t) async {
+    permissions = ['sell', 'reports.view'];
+    shops = [
+      {'id': 1, 'name': 'Main Shop'},
+      {'id': 2, 'name': 'kariakoo'},
+    ];
+    summary = {
+      'totals': {'sales': 0, 'revenue': 0},
+    };
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.insights_rounded)));
+    await t.pumpAndSettle();
+    final field = t.getRect(find.byType(ShopPicker));
+    await t.tap(find.byType(ShopPicker));
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byType(MenuItemButton).first).top,
+        greaterThanOrEqualTo(field.bottom - 1));
+    await t.tap(find.text('Kariakoo'));
+    await t.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.text('Kariakoo'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('till: stays on the products, shows the total, undo restores',
+      (t) async {
+    await start(t);
+    await t.enterText(find.byType(TextField), 'suk');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sukari 1kg'));
+    await t.pumpAndSettle();
+    expect(find.text('suk'), findsNothing); // ready for the next search
+    await t.tap(find.text('Sukari 1kg'));
+    await t.pumpAndSettle();
+    expect(find.text('× 2'), findsOneWidget);
+    expect(find.text('Complete sale · TZS 6,400'), findsOneWidget);
+
+    await t.tap(find.text('Cart (1)'));
+    await t.pumpAndSettle();
+    expect(find.text('TZS 6,400'), findsOneWidget);
+    expect(find.text('TZS 3,200 · pcs'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.remove_circle_outline_rounded));
+    await t.pumpAndSettle();
+    appState.setPrice(appState.cart.single, 3000);
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.remove_circle_outline_rounded));
+    await t.pumpAndSettle();
+    expect(appState.cart, isEmpty);
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(appState.cart.single.unitPrice, 3000);
+
+    // The message leaves by itself, also with a button in it.
+    await t.tap(find.byIcon(Icons.remove_circle_outline_rounded));
+    await t.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    appState.clearCart();
+    await finish(t);
+  });
+
+  testWidgets('theme and language change with one tap', (t) async {
+    addTearDown(() {
+      appState.themeMode = ThemeMode.light;
+      appState.language = 'en';
+    });
+    await start(t);
+    await openProfile(t);
+    await t.scrollUntilVisible(find.text('SW'), 200,
+        scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(Switch));
+    await t.pumpAndSettle();
+    expect(appState.themeMode, ThemeMode.dark);
+    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+    await t.tap(find.text('App Theme')); // the row works too
+    await t.pumpAndSettle();
+    expect(appState.themeMode, ThemeMode.light);
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    await t.tap(find.text('SW'));
+    await t.pumpAndSettle();
+    expect(appState.language, 'sw');
+    expect(find.text('Mandhari ya Programu'), findsOneWidget);
+    appState.setLanguage('en');
     await finish(t);
   });
 

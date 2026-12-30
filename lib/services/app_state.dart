@@ -331,6 +331,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Puts back a line that was just removed, with its quantity and price.
+  void restoreLine(CartLine line, int index) {
+    if (cart.any((l) => l.product.id == line.product.id)) return;
+    cart.insert(index.clamp(0, cart.length), line);
+    notifyListeners();
+  }
+
+  /// What the customer pays for the cart. The till shows it right away; the
+  /// amount that counts is the server's quote on the payment sheet.
+  double get cartTotal {
+    final b = me?.business;
+    final addVat = b != null && b.vatRegistered && !b.pricesIncludeVat;
+    return cart.fold(0, (sum, l) {
+      final vat = addVat && !l.product.vatExempt ? b.vatRate / 100 : 0.0;
+      return sum + l.total * (1 + vat);
+    });
+  }
+
   void removeLine(CartLine line) {
     cart.remove(line);
     notifyListeners();

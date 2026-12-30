@@ -75,7 +75,12 @@ class AppTheme {
     counterStyle: textTheme.bodySmall,
   );
 
-  static ThemeData get light {
+  // Made once: working out the colors is slow, and the app asks for both themes
+  // on every change.
+  static final ThemeData light = _light();
+  static final ThemeData dark = _dark();
+
+  static ThemeData _light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: brand,
       primary: brand,
@@ -223,7 +228,7 @@ class AppTheme {
     );
   }
 
-  static ThemeData get dark {
+  static ThemeData _dark() {
     final scheme = ColorScheme.fromSeed(
       seedColor: brand,
       brightness: Brightness.dark,
