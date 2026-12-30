@@ -25,6 +25,8 @@ class TeentiApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
+        // At once: a fade redraws every open screen many times.
+        themeAnimationStyle: AnimationStyle.noAnimation,
         themeMode: appState.themeMode,
         navigatorKey: navigatorKey,
         home: const AuthGate(),

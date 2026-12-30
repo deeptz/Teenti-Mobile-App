@@ -296,8 +296,8 @@ class _PaymentSheetState extends State<PaymentSheet> {
         InputDecorator(
           decoration: InputDecoration(
             labelText: tr('Total amount'),
-            helperText: _me.business.vatRegistered
-                ? 'Subtotal ${money(q.subtotal)} · VAT ${money(q.vatTotal)}'
+            helperText: _me.business.vatRegistered && q.vatTotal > 0
+                ? 'Includes VAT ${money(q.vatTotal)}'
                 : null,
             helperMaxLines: 2,
           ),

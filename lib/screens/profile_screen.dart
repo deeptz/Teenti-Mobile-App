@@ -8,6 +8,7 @@ import '../services/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/package_widgets.dart';
 import '../widgets/settings_tile.dart';
+import 'business_details_screen.dart';
 import 'my_details_screen.dart';
 import 'shops_screen.dart';
 
@@ -306,6 +307,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _businessCard(BuildContext context, Me me) {
     final scheme = Theme.of(context).colorScheme;
     final b = me.business;
+    void openDetails() {
+      HapticFeedback.selectionClick();
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const BusinessDetailsScreen(),
+      ));
+    }
+
     return Card(
       elevation: 0,
       color: scheme.surfaceContainerLow,
@@ -314,13 +322,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           SettingsTile(
             leading: const Icon(Icons.storefront_rounded),
-            title: b.name,
+            title: titleCase(b.name),
             strong: true,
             subtitle: [
               if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
               tr(b.vatRegistered ? 'VAT-registered' : 'Not VAT-registered'),
             ].join(' · '),
+            trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+            onTap: openDetails,
           ),
+          // The TIN is on every receipt; only the owner can add it.
+          if (me.user.isOwner && (b.tin ?? '').trim().isEmpty)
+            SettingsTile(
+              leading: const Icon(Icons.error_outline_rounded),
+              title: tr('Add your TIN'),
+              strong: true,
+              color: scheme.primary,
+              subtitle: tr('Your receipts show no TIN'),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: openDetails,
+            ),
           for (final s in widget.screens)
             SettingsTile(
               leading: Icon(s.icon),
@@ -349,42 +370,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// A preference: its name, then the choices across the whole card.
-  Widget _choice<T>({
-    required IconData icon,
-    required String title,
-    required List<ButtonSegment<T>> segments,
-    required T selected,
-    required ValueChanged<T> onSelected,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsTile(leading: Icon(icon), title: title, strong: true),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: SegmentedButton<T>(
-            // The name of the setting is bold, its options are not.
-            style: SegmentedButton.styleFrom(
-              textStyle: Theme.of(context).textTheme.bodyMedium,
+  void _setLanguage(String lang) {
+    HapticFeedback.selectionClick();
+    appState.setLanguage(lang);
+    toast(
+      context,
+      lang == 'sw'
+          ? 'Lugha imebadilishwa kuwa Kiswahili'
+          : 'Language set to English',
+    );
+  }
+
+  /// One line for each setting, changed with one tap.
+  Widget _preferencesCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = appState.themeMode == ThemeMode.dark;
+    void setDark(bool on) {
+      HapticFeedback.selectionClick();
+      appState.setThemeMode(on ? ThemeMode.dark : ThemeMode.light);
+    }
+
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          MergeSemantics(
+            child: SettingsTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: tr('App Theme'),
+              strong: true,
+              // Goes to the other mode; the icon shows the one in use.
+              trailing: Semantics(
+                value: tr(dark ? 'Dark' : 'Light'),
+                child: Switch(
+                  value: dark,
+                  onChanged: setDark,
+                  thumbIcon: WidgetStatePropertyAll(
+                    Icon(
+                      dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                    ),
+                  ),
+                ),
+              ),
+              onTap: () => setDark(!dark),
             ),
-            expandedInsets: EdgeInsets.zero,
-            segments: segments,
-            selected: {selected},
-            onSelectionChanged: (s) {
-              HapticFeedback.selectionClick();
-              onSelected(s.first);
-            },
           ),
-        ),
-      ],
+          SettingsTile(
+            leading: const Icon(Icons.translate_rounded),
+            title: tr('Language'),
+            strong: true,
+            trailing: SegmentedButton<String>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                textStyle: theme.textTheme.bodyMedium,
+                visualDensity: VisualDensity.compact,
+                // The same outline as the theme switch above it.
+                side: BorderSide(color: theme.colorScheme.outline, width: 2),
+              ),
+              segments: [
+                ButtonSegment(
+                  value: 'en',
+                  icon: const ExcludeSemantics(child: Text('🇬🇧')),
+                  label: const Text('EN'),
+                  tooltip: tr('English'),
+                ),
+                ButtonSegment(
+                  value: 'sw',
+                  icon: const ExcludeSemantics(child: Text('🇹🇿')),
+                  label: const Text('SW'),
+                  tooltip: tr('Kiswahili'),
+                ),
+              ],
+              selected: {appState.language},
+              onSelectionChanged: (s) => _setLanguage(s.first),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
@@ -406,50 +475,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _businessCard(context, me),
                     ],
                     SectionTitle(tr('App Preferences')),
-                    Card(
-                      elevation: 0,
-                      color: theme.colorScheme.surfaceContainerLow,
-                      child: Column(
-                        children: [
-                          _choice<ThemeMode>(
-                            icon: Icons.palette_outlined,
-                            title: tr('App Theme'),
-                            segments: [
-                              ButtonSegment(
-                                value: ThemeMode.light,
-                                label: Text(tr('Light')),
-                                icon: const Icon(Icons.light_mode_outlined),
-                              ),
-                              ButtonSegment(
-                                value: ThemeMode.dark,
-                                label: Text(tr('Dark')),
-                                icon: const Icon(Icons.dark_mode_outlined),
-                              ),
-                            ],
-                            selected: appState.themeMode,
-                            onSelected: appState.setThemeMode,
-                          ),
-                          _choice<String>(
-                            icon: Icons.translate_rounded,
-                            title: tr('Language'),
-                            segments: [
-                              ButtonSegment(value: 'en', label: Text(tr('English'))),
-                              ButtonSegment(value: 'sw', label: Text(tr('Kiswahili'))),
-                            ],
-                            selected: appState.language,
-                            onSelected: (lang) {
-                              appState.setLanguage(lang);
-                              toast(
-                                context,
-                                lang == 'sw'
-                                    ? 'Lugha imebadilishwa kuwa Kiswahili'
-                                    : 'Language set to English',
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
+                    _preferencesCard(context),
                   ],
                 ),
               ),

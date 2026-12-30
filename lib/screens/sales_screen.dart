@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/shop_picker.dart';
 import 'receipt_screen.dart';
 
 /// GET /sales : newest first. People without `sales.view_all` only get their
@@ -64,7 +65,8 @@ class _SalesScreenState extends State<SalesScreen> {
       final page = await api.sales(
         from: _from,
         to: _to,
-        shopId: _shopId,
+        // Someone who belongs to a shop only asks for that shop.
+        shopId: appState.me?.user.shopId ?? _shopId,
         q: _search.text.trim(),
         status: _status,
         before: more ? _next : null,
@@ -176,27 +178,13 @@ class _SalesScreenState extends State<SalesScreen> {
                 },
               ),
               if (shops.length > 1 && me.user.shopId == null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: DropdownButton<int?>(
-                      style: Theme.of(context).textTheme.bodyMedium,
-                      value: _shopId,
-                      hint: const Text('All shops'),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                            value: null, child: Text('All shops')),
-                        for (final s in shops)
-                          DropdownMenuItem<int?>(
-                              value: s.id, child: Text(titleCase(s.name))),
-                      ],
-                      onChanged: (v) {
-                        _shopId = v;
-                        _load();
-                      },
-                    ),
-                  ),
+                ShopPicker(
+                  shops: shops,
+                  selected: _shopId,
+                  onSelected: (v) {
+                    _shopId = v;
+                    _load();
+                  },
                 ),
             ],
           ),
@@ -292,7 +280,7 @@ class _SalesScreenState extends State<SalesScreen> {
                           color: s.isVoided ? theme.colorScheme.error : null,
                         ),
                       ),
-                      if (s.profit != null)
+                      if (appState.can('costs.view') && s.profit != null)
                         Text(
                           'Profit ${money(s.profit!)}',
                           style: theme.textTheme.labelMedium?.tabular.copyWith(

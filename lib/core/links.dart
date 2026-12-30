@@ -2,6 +2,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 const String webSignInUrl = 'https://teenti.com/sign-in';
 
+/// Where the owner changes the business details. The sign-in page until we know
+/// the exact address.
+const String webBusinessUrl = webSignInUrl;
+
 /// Where the owner pays for the Teenti package. It always shows the current
 /// prices and limits, so the app never has them written in.
 const String webBillingUrl = 'https://teenti.com/billing';

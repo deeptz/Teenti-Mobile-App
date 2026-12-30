@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/links.dart';
 import '../services/app_state.dart';
@@ -232,7 +233,7 @@ class _PackageScreenState extends State<PackageScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '${me.user.email} · ${me.business.name}',
+                          '${me.user.email} · ${titleCase(me.business.name)}',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,

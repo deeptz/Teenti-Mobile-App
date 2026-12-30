@@ -211,7 +211,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             if ((p.sku ?? '').isNotEmpty) p.sku!,
             if (p.category != null) p.category!.name,
             'Sell ${money(p.sellingPrice)}',
-            if (p.buyingPrice != null) 'Buy ${money(p.buyingPrice!)}',
+            if (appState.can('costs.view') && p.buyingPrice != null)
+              'Buy ${money(p.buyingPrice!)}',
           ].join(' · ');
 
           return Card(

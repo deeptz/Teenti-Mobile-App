@@ -31,9 +31,9 @@ class Tr {
     // Settings
     'App Preferences': {'en': 'App Preferences', 'sw': 'Mapendeleo ya Programu'},
     'App Theme': {'en': 'App Theme', 'sw': 'Mandhari ya Programu'},
-    'Language': {'en': 'Language', 'sw': 'Lugha ya Programu'},
     'Light': {'en': 'Light', 'sw': 'Nuru'},
     'Dark': {'en': 'Dark', 'sw': 'Giza'},
+    'Language': {'en': 'Language', 'sw': 'Lugha ya Programu'},
     'English': {'en': 'English', 'sw': 'Kiingereza'},
     'Kiswahili': {'en': 'Kiswahili', 'sw': 'Kiswahili'},
     'Change password': {'en': 'Change password', 'sw': 'Badilisha Nenosiri'},
@@ -49,6 +49,52 @@ class Tr {
     },
 
     'My account': {'en': 'My account', 'sw': 'Akaunti Yangu'},
+
+    // Business details
+    'Add your TIN': {
+      'en': 'Add your TIN',
+      'sw': 'Weka TIN yako',
+    },
+    'Your receipts show no TIN': {
+      'en': 'Your receipts show no TIN',
+      'sw': 'Risiti zako hazina TIN',
+    },
+    'Business details': {
+      'en': 'Business details',
+      'sw': 'Taarifa za biashara',
+    },
+    'Contacts': {
+      'en': 'Contacts',
+      'sw': 'Mawasiliano',
+    },
+    'Address': {
+      'en': 'Address',
+      'sw': 'Anwani',
+    },
+    'Tax and receipts': {
+      'en': 'Tax and receipts',
+      'sw': 'Kodi na risiti',
+    },
+    'VAT': {
+      'en': 'VAT',
+      'sw': 'VAT',
+    },
+    'Prices include VAT': {
+      'en': 'Prices include VAT',
+      'sw': 'Bei zinajumuisha VAT',
+    },
+    'VAT is added to the prices': {
+      'en': 'VAT is added to the prices',
+      'sw': 'VAT inaongezwa kwenye bei',
+    },
+    'Receipt footer': {
+      'en': 'Receipt footer',
+      'sw': 'Maneno ya mwisho wa risiti',
+    },
+    'Edit business details': {
+      'en': 'Edit business details',
+      'sw': 'Badilisha taarifa za biashara',
+    },
 
     // My details
     'My details': {
@@ -347,7 +393,8 @@ class Tr {
       'en': 'Search name or SKU to add items',
       'sw': 'Tafuta jina au SKU kuongeza bidhaa'
     },
-    'Selected Items': {'en': 'Selected Items', 'sw': 'Bidhaa Zilizochaguliwa'},
+    'Cart': {'en': 'Cart', 'sw': 'Kikapu'},
+    'Products': {'en': 'Products', 'sw': 'Bidhaa'},
     'Complete sale': {'en': 'Complete sale', 'sw': 'Kamilisha mauzo'},
     'Payment': {'en': 'Payment', 'sw': 'Malipo'},
     'Total amount': {'en': 'Total amount', 'sw': 'Jumla ya malipo'},
@@ -356,7 +403,6 @@ class Tr {
       'en': 'Send payment request',
       'sw': 'Tuma ombi la malipo',
     },
-    'Add More Items': {'en': 'Add More Items', 'sw': 'Ongeza Bidhaa Zaidi'},
     'Out of stock': {'en': 'Out of stock', 'sw': 'Imekwisha akibani'},
     'Low': {'en': 'Low', 'sw': 'Pungufu'},
 
