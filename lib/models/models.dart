@@ -26,6 +26,7 @@ class AppUser {
       : id = _i(j['id']),
         name = _s(j['name']) ?? '',
         email = _s(j['email']) ?? '',
+        phone = _s(j['phone']),
         role = _s(j['role']) ?? '',
         roleLabel = _s(j['role_label']) ?? '',
         shopId = _in(j['shop_id']),
@@ -34,6 +35,9 @@ class AppUser {
   final int id;
   final String name;
   final String email;
+
+  /// Null when there is none, or when the server doesn't send it yet.
+  final String? phone;
   final String role;
   final String roleLabel;
 
@@ -184,6 +188,22 @@ class PackageOffer {
   final String description;
 }
 
+/// The reply of `POST /me/verification`: a code is on its way.
+class CodeRequest {
+  CodeRequest.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']) ?? '',
+        sentTo = _s(j['sent_to']) ?? '',
+        resendIn = _in(j['resend_in']) ?? 60;
+
+  final String id;
+
+  /// Where the code went, partly hidden, e.g. "n***@example.com".
+  final String sentTo;
+
+  /// Seconds until another code can be asked for.
+  final int resendIn;
+}
+
 /// Everything `GET /me` returns (and the sign-in response, minus the token).
 class Me {
   Me.fromJson(Map<String, dynamic> j)
@@ -197,7 +217,9 @@ class Me {
         shops = _l(j['shops']).map(Shop.fromJson).toList(),
         paymentMethods =
         _l(j['payment_methods']).map(Option.fromJson).toList(),
-        mobileMoney = MobileMoney.fromJson(_m(j['mobile_money']));
+        mobileMoney = MobileMoney.fromJson(_m(j['mobile_money'])),
+        canVerifyByEmail = j['verification'] is List &&
+            (j['verification'] as List).contains('email');
 
   final AppUser user;
   final Set<String> permissions;
@@ -208,6 +230,11 @@ class Me {
   final List<Shop> shops;
   final List<Option> paymentMethods;
   final MobileMoney mobileMoney;
+
+  /// The server can send codes by email, so the person can change their own
+  /// email and phone, and a new password needs a code. False until the server
+  /// has docs/verification-api.md.
+  final bool canVerifyByEmail;
 
   /// Menus and buttons are built from permissions, never from the role name.
   bool can(String permission) => permissions.contains(permission);

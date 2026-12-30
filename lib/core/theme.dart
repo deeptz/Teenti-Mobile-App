@@ -60,6 +60,9 @@ class AppTheme {
         leadingAndTrailingTextStyle: text.titleSmall,
       );
 
+  /// Taller than Material's 56, so the screen title sits lower with space above.
+  static const double _toolbarHeight = 76;
+
   /// Input text roles. They have no color on purpose: Material then keeps its
   /// own focused, error and disabled colors.
   static final InputDecorationTheme _inputText = InputDecorationTheme(
@@ -85,21 +88,23 @@ class AppTheme {
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       listTileTheme: _listTileTheme(text, scheme),
-      scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+      // Grey enough for the white bars and cards to stand out.
+      scaffoldBackgroundColor: const Color(0xFFF6F7F8),
       appBarTheme: AppBarTheme(
         centerTitle: false,
+        toolbarHeight: _toolbarHeight,
         scrolledUnderElevation: 2,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         iconTheme: const IconThemeData(color: Color(0xFF1F2937)),
         titleTextStyle:
-            text.titleLarge?.copyWith(color: const Color(0xFF1F2937)),
+            text.headlineSmall?.copyWith(color: const Color(0xFF1F2937)),
       ),
       inputDecorationTheme: _inputText.copyWith(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: Colors.grey.shade400),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -235,8 +240,9 @@ class AppTheme {
       listTileTheme: _listTileTheme(text, scheme),
       appBarTheme: AppBarTheme(
         centerTitle: false,
+        toolbarHeight: _toolbarHeight,
         scrolledUnderElevation: 2,
-        titleTextStyle: text.titleLarge,
+        titleTextStyle: text.headlineSmall,
       ),
       inputDecorationTheme: _inputText.copyWith(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),

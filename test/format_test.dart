@@ -24,4 +24,11 @@ void main() {
     expect(guessNetwork(''), isNull);
     expect(guessNetwork('07'), isNull);
   });
+
+  test('titleCase puts a capital on every word of a shop name', () {
+    expect(titleCase('main shop'), 'Main Shop');
+    expect(titleCase('KARIAKOO BRANCH'), 'Kariakoo Branch');
+    expect(titleCase(' ABC  duka 2 '), 'ABC Duka 2');
+    expect(titleCase(''), '');
+  });
 }

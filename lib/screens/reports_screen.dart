@@ -136,7 +136,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           value: null, child: Text('All shops')),
                       for (final s in me.shops)
                         DropdownMenuItem<int?>(
-                            value: s.id, child: Text(s.name)),
+                            value: s.id, child: Text(titleCase(s.name))),
                     ],
                     onChanged: (v) {
                       _shopId = v;
@@ -321,7 +321,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 itemBuilder: (_, i) {
                   final r = byShop[i];
                   return ListTile(
-                    title: Text('${r['name']}'),
+                    title: Text(titleCase('${r['name']}')),
                     subtitle: Text('${jnum(r['sales']).round()} sales'
                         '${jhas(r, 'profit') ? ' · profit ${money(jnum(r['profit']))}' : ''}'),
                     trailing: Text(

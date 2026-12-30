@@ -152,7 +152,8 @@ class _CustomersScreenState extends State<CustomersScreen> {
           final last = DateTime.tryParse('${c['last_purchase_at']}');
           final subtitle = [
             if ((c['phone'] ?? '').toString().isNotEmpty) '${c['phone']}',
-            if ((c['shop_name'] ?? '').toString().isNotEmpty) '${c['shop_name']}',
+            if ((c['shop_name'] ?? '').toString().isNotEmpty)
+              titleCase('${c['shop_name']}'),
             '${jnum(c['purchases']).round()} purchases',
             if (last != null) 'last ${fmtDate(last)}',
           ].join(' · ');

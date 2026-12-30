@@ -191,7 +191,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                   DropdownMenuItem(
                     value: s.id,
                     child: Text(
-                      '${s.name} (${qtyText(_stockIn(s.id))} ${p.unit})',
+                      '${titleCase(s.name)} (${qtyText(_stockIn(s.id))} ${p.unit})',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -220,7 +220,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                   DropdownMenuItem(
                     value: s.id,
                     child: Text(
-                      s.name,
+                      titleCase(s.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),

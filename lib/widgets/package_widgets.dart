@@ -215,6 +215,7 @@ class PackageCard extends StatelessWidget {
           ),
           SettingsTile(
             leading: const Icon(Icons.sell_outlined),
+            strong: true,
             title: tr('View packages and prices'),
             subtitle: tr('Opens teenti.com'),
             trailing: const Icon(Icons.launch_rounded, size: 20),

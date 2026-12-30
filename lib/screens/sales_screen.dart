@@ -189,7 +189,7 @@ class _SalesScreenState extends State<SalesScreen> {
                             value: null, child: Text('All shops')),
                         for (final s in shops)
                           DropdownMenuItem<int?>(
-                              value: s.id, child: Text(s.name)),
+                              value: s.id, child: Text(titleCase(s.name))),
                       ],
                       onChanged: (v) {
                         _shopId = v;
@@ -243,7 +243,7 @@ class _SalesScreenState extends State<SalesScreen> {
         final details = [
           fmtDateTime(s.createdAt),
           if ((s.shopName ?? '').isNotEmpty && me.shops.length > 1)
-            s.shopName!,
+            titleCase(s.shopName!),
           me.paymentLabel(s.paymentMethod),
           if ((s.customerName ?? '').isNotEmpty) s.customerName!,
         ].join(' · ');

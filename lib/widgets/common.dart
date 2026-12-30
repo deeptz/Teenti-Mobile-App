@@ -573,7 +573,7 @@ class TeentiLogo extends StatelessWidget {
     return const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TeentiLogoIcon(size: 26, color: AppTheme.brand),
+        TeentiLogoIcon(size: 30, color: AppTheme.brand),
         SizedBox(width: 10),
         Flexible(
           // Part of the logo, so it keeps its size with large system text.

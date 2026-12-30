@@ -25,7 +25,7 @@ class SettingsTile extends StatelessWidget {
   /// For the icon and the title, e.g. red for signing out.
   final Color? color;
 
-  /// For a name rather than an action.
+  /// Semi-bold, for names and for the main rows of a page.
   final bool strong;
   final VoidCallback? onTap;
 

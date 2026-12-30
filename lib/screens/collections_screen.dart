@@ -281,7 +281,8 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
       mm.networkLabel('${r['network']}'),
       if ((r['phone'] ?? '').toString().isNotEmpty) '${r['phone']}',
       if (r['receipt_no'] != null) '${r['receipt_no']}',
-      if ((r['shop_name'] ?? '').toString().isNotEmpty) '${r['shop_name']}',
+      if ((r['shop_name'] ?? '').toString().isNotEmpty)
+        titleCase('${r['shop_name']}'),
       if (created != null) fmtDateTime(created),
     ].join(' · ');
     final extra = [

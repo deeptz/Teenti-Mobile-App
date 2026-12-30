@@ -10,6 +10,7 @@ All text styles come from the shared `TextTheme` in `lib/core/theme.dart`.
 - Nothing below 12.
 - One `displaySmall` per screen.
 - `w700` only for headline and display numbers.
+- Screen titles are 24 (`headlineSmall`). The app bar has this from the theme: don't set a style for the title.
 - Fields and buttons are 14 (`bodyMedium`, `labelLarge`). Give each `TextField` `style: textTheme.bodyMedium`. Only the main sale buttons ("Complete sale", "Confirm payment") use `titleMedium`.
 - List rows are 14 with 12 for the details. `ListTile` has this from the theme: don't set a style for the title.
 - Money and quantities use tabular figures: `textTheme.titleMedium?.tabular`.

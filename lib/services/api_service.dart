@@ -115,6 +115,26 @@ class ApiService {
       client.post('/me/password',
           body: {'current_password': current, 'new_password': next});
 
+  /// POST /me/verification : checks the password and sends a code. Nothing is
+  /// changed yet. See docs/verification-api.md.
+  Future<CodeRequest> requestCode({
+    required String change,
+    required String currentPassword,
+    String? value,
+  }) async =>
+      CodeRequest.fromJson(_obj(await client.post('/me/verification', body: {
+        'change': change,
+        'current_password': currentPassword,
+        if (value != null) 'value': value,
+      })));
+
+  /// POST /me/verification/{id}/confirm : makes the change.
+  Future<void> confirmCode(String id, String code, {String? newPassword}) =>
+      client.post('/me/verification/$id/confirm', body: {
+        'code': code,
+        if (newPassword != null) 'new_password': newPassword,
+      });
+
   // ------------------------------------- shops, categories and products
 
   /// GET /shops

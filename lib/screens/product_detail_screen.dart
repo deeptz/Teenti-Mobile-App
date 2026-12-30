@@ -281,7 +281,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 for (var i = 0; i < p.stockByShop.length; i++) ...[
                   if (i > 0) const Divider(height: 12),
                   kv(
-                    p.stockByShop[i].shopName,
+                    titleCase(p.stockByShop[i].shopName),
                     '${qtyText(p.stockByShop[i].qty)} ${p.unit}',
                     isBold: true,
                   ),
@@ -308,7 +308,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     '${_moveLabel(m.type)} · ${m.qty > 0 ? '+' : ''}${qtyText(m.qty)} ${p.unit}',
                   ),
                   subtitle: Text([
-                    m.shopName,
+                    titleCase(m.shopName),
                     if (m.createdAt != null) fmtDateTime(m.createdAt!),
                     if ((m.userName ?? '').isNotEmpty) m.userName!,
                     if ((m.note ?? '').isNotEmpty) m.note!,

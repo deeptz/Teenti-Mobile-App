@@ -1,22 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/format.dart';
 import '../core/i18n.dart';
-import '../core/links.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/package_widgets.dart';
 import '../widgets/settings_tile.dart';
+import 'my_details_screen.dart';
+import 'shops_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+/// A main screen of the app: a tab, or a row on the profile page when the tabs
+/// are full.
+class AppScreen {
+  const AppScreen(
+    this.label,
+    this.icon,
+    this.page, {
+    this.usesShop = false,
+    this.details,
+  });
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  final String label;
+  final IconData icon;
+  final Widget page;
+  final bool usesShop;
+
+  /// What is inside, shown on the profile page.
+  final String? details;
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+/// Opened from the profile icon: the account, the business with its shops
+/// and the screens without a tab, and the app's preferences.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, this.screens = const []});
+
+  /// The screens that have no tab of their own.
+  final List<AppScreen> screens;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  /// Without a code, for as long as the server can't send one.
   Future<void> _changePassword(BuildContext context) async {
     HapticFeedback.selectionClick();
     final current = TextEditingController();
@@ -206,18 +234,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             title: u.name,
             strong: true,
-            subtitle: [
-              u.email,
-              [me.business.name, if (u.shopName != null) u.shopName!]
-                  .join(' · '),
-            ].join('\n'),
-            trailing: u.roleLabel.isEmpty ? null : Pill(u.roleLabel),
+            subtitle: [u.email, if (u.shopName != null) titleCase(u.shopName!)].join('\n'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (u.roleLabel.isNotEmpty) Pill(u.roleLabel),
+                if (me.canVerifyByEmail) ...[
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded, size: 20),
+                ],
+              ],
+            ),
+            onTap: me.canVerifyByEmail
+                ? () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const MyDetailsScreen(),
+                    ));
+                  }
+                : null,
           ),
           // Only the owner can pay, so only the owner sees it.
           if (u.isOwner && package != null)
             SettingsTile(
               leading: const Icon(Icons.workspace_premium_rounded),
               title: tr('Subscription'),
+              strong: true,
               subtitle: package.name ?? tr('No package chosen'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -232,15 +274,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SettingsTile(
             leading: const Icon(Icons.lock_outline_rounded),
             title: tr('Change password'),
+            strong: true,
             trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-            onTap: () => _changePassword(context),
+            onTap: () => me.canVerifyByEmail
+                ? openChange(context, DetailChange.password)
+                : _changePassword(context),
           ),
           SettingsTile(
             leading: const Icon(Icons.logout_rounded),
             title: tr('Sign out'),
+            strong: true,
             color: scheme.error,
             onTap: () => _confirmSignOut(context),
           ),
+        ],
+      ),
+    );
+  }
+
+  void _open(AppScreen screen) {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text(tr(screen.label))),
+        body: screen.page,
+      ),
+    ));
+  }
+
+  /// The business, the screens that have no tab of their own, and its shops.
+  Widget _businessCard(BuildContext context, Me me) {
+    final scheme = Theme.of(context).colorScheme;
+    final b = me.business;
+    return Card(
+      elevation: 0,
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          SettingsTile(
+            leading: const Icon(Icons.storefront_rounded),
+            title: b.name,
+            strong: true,
+            subtitle: [
+              if ((b.tin ?? '').isNotEmpty) 'TIN ${b.tin}',
+              tr(b.vatRegistered ? 'VAT-registered' : 'Not VAT-registered'),
+            ].join(' · '),
+          ),
+          for (final s in widget.screens)
+            SettingsTile(
+              leading: Icon(s.icon),
+              title: tr(s.label),
+              strong: true,
+              subtitle: s.details == null ? null : tr(s.details!),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () => _open(s),
+            ),
+          if (appState.canPickShop || me.user.isOwner)
+            SettingsTile(
+              leading: const Icon(Icons.store_mall_directory_rounded),
+              title: tr('Shops'),
+              strong: true,
+              subtitle: titleCase(appState.currentShop?.name ?? ''),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ShopsScreen(),
+                ));
+              },
+            ),
         ],
       ),
     );
@@ -257,10 +360,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SettingsTile(leading: Icon(icon), title: title),
+        SettingsTile(leading: Icon(icon), title: title, strong: true),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: SegmentedButton<T>(
+            // The name of the setting is bold, its options are not.
+            style: SegmentedButton.styleFrom(
+              textStyle: Theme.of(context).textTheme.bodyMedium,
+            ),
             expandedInsets: EdgeInsets.zero,
             segments: segments,
             selected: {selected},
@@ -282,76 +389,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
       listenable: appState,
       builder: (context, _) {
         final me = appState.me;
-        return ListView(
-          // The first section title brings its own space above.
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          children: [
-            if (me != null) ...[
-              SectionTitle(tr('My account')),
-              _accountCard(context, me),
-              if (me.user.isOwner) ...[
-                // Shops are added on the website, and only by the owner.
-                SectionTitle(tr('Shops')),
-                Card(
-                  elevation: 0,
-                  color: theme.colorScheme.surfaceContainerLow,
-                  clipBehavior: Clip.antiAlias,
-                  child: SettingsTile(
-                    leading: const Icon(Icons.add_business_rounded),
-                    title: tr('Add Shop Branch'),
-                    subtitle: tr('Opens teenti.com'),
-                    trailing: const Icon(Icons.launch_rounded, size: 20),
-                    onTap: () => openWebPage(context, webSignInUrl),
-                  ),
+        return Scaffold(
+          appBar: AppBar(title: Text(tr('Profile'))),
+          body: Column(
+            children: [
+              const PackageBar(showDueSoon: true),
+              Expanded(
+                child: ListView(
+                  // The first section title brings its own space above.
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  children: [
+                    if (me != null) ...[
+                      SectionTitle(tr('My account')),
+                      _accountCard(context, me),
+                      SectionTitle(tr('Business')),
+                      _businessCard(context, me),
+                    ],
+                    SectionTitle(tr('App Preferences')),
+                    Card(
+                      elevation: 0,
+                      color: theme.colorScheme.surfaceContainerLow,
+                      child: Column(
+                        children: [
+                          _choice<ThemeMode>(
+                            icon: Icons.palette_outlined,
+                            title: tr('App Theme'),
+                            segments: [
+                              ButtonSegment(
+                                value: ThemeMode.light,
+                                label: Text(tr('Light')),
+                                icon: const Icon(Icons.light_mode_outlined),
+                              ),
+                              ButtonSegment(
+                                value: ThemeMode.dark,
+                                label: Text(tr('Dark')),
+                                icon: const Icon(Icons.dark_mode_outlined),
+                              ),
+                            ],
+                            selected: appState.themeMode,
+                            onSelected: appState.setThemeMode,
+                          ),
+                          _choice<String>(
+                            icon: Icons.translate_rounded,
+                            title: tr('Language'),
+                            segments: [
+                              ButtonSegment(value: 'en', label: Text(tr('English'))),
+                              ButtonSegment(value: 'sw', label: Text(tr('Kiswahili'))),
+                            ],
+                            selected: appState.language,
+                            onSelected: (lang) {
+                              appState.setLanguage(lang);
+                              toast(
+                                context,
+                                lang == 'sw'
+                                    ? 'Lugha imebadilishwa kuwa Kiswahili'
+                                    : 'Language set to English',
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ],
-            SectionTitle(tr('App Preferences')),
-            Card(
-              elevation: 0,
-              color: theme.colorScheme.surfaceContainerLow,
-              child: Column(
-                children: [
-                  _choice<ThemeMode>(
-                    icon: Icons.palette_outlined,
-                    title: tr('App Theme'),
-                    segments: [
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        label: Text(tr('Light')),
-                        icon: const Icon(Icons.light_mode_outlined),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        label: Text(tr('Dark')),
-                        icon: const Icon(Icons.dark_mode_outlined),
-                      ),
-                    ],
-                    selected: appState.themeMode,
-                    onSelected: appState.setThemeMode,
-                  ),
-                  _choice<String>(
-                    icon: Icons.translate_rounded,
-                    title: tr('Language'),
-                    segments: [
-                      ButtonSegment(value: 'en', label: Text(tr('English'))),
-                      ButtonSegment(value: 'sw', label: Text(tr('Kiswahili'))),
-                    ],
-                    selected: appState.language,
-                    onSelected: (lang) {
-                      appState.setLanguage(lang);
-                      toast(
-                        context,
-                        lang == 'sw'
-                            ? 'Lugha imebadilishwa kuwa Kiswahili'
-                            : 'Language set to English',
-                      );
-                    },
-                  ),
-                ],
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

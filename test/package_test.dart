@@ -22,6 +22,9 @@ late Map<String, dynamic>? package;
 late bool paid;
 late List<String> saleKeys;
 late int paymentPolls;
+late bool codes; // the server can send verification codes
+late String email;
+late List<Map<String, dynamic>> codeCalls; // what the app sent
 
 Map<String, dynamic> pkg(String status, {int endsInDays = 30}) => {
       'id': 'business',
@@ -41,7 +44,7 @@ Map<String, dynamic> meJson() => {
       'user': {
         'id': 1,
         'name': 'Neema',
-        'email': 'neema@example.com',
+        'email': email,
         'role': role,
         'role_label': role,
       },
@@ -55,6 +58,7 @@ Map<String, dynamic> meJson() => {
         {'value': 'cash', 'label': 'Cash'}
       ],
       'mobile_money': {'enabled': false},
+      if (codes) 'verification': ['email'],
     };
 
 final productJson = {
@@ -81,6 +85,24 @@ Future<http.Response> server(http.Request r) async {
           'error': {'code': 'package_unpaid', 'message': unpaidMessage}
         }),
         402);
+  }
+  if (path.startsWith('/me/verification')) {
+    final body = jsonDecode(r.body) as Map<String, dynamic>;
+    codeCalls.add({'path': path, ...body});
+    if (path == '/me/verification') {
+      return ok({'id': 'v1', 'sent_to': 'n***@example.com', 'resend_in': 60});
+    }
+    if (body['code'] != '123456') {
+      return http.Response(
+          jsonEncode({
+            'error': {'code': 'invalid_code', 'message': 'Wrong code.'}
+          }),
+          422);
+    }
+    if (codeCalls.first['change'] == 'email') {
+      email = codeCalls.first['value'] as String;
+    }
+    return ok({});
   }
   if (path == '/products') return ok([productJson]);
   if (path == '/sales/quote') {
@@ -112,12 +134,20 @@ void main() {
     paid = true;
     saleKeys = [];
     paymentPolls = 0;
+    codes = false;
+    email = 'neema@example.com';
+    codeCalls = [];
   });
 
   Future<void> start(WidgetTester t) async {
     appState.starting = false;
     await t.pumpWidget(const TeentiApp());
     await appState.signIn('neema@example.com', 'secret');
+    await t.pumpAndSettle();
+  }
+
+  Future<void> openProfile(WidgetTester t) async {
+    await t.tap(find.byTooltip('Profile'));
     await t.pumpAndSettle();
   }
 
@@ -241,7 +271,6 @@ void main() {
       for (final (tab, icon, shown) in [
         ('Dashboard', Icons.insights_rounded, elsewhere),
         ('Sales', Icons.receipt_long_rounded, till),
-        ('Settings', Icons.settings_rounded, elsewhere),
       ]) {
         await t.tap(find.descendant(
             of: find.byType(NavigationBar), matching: find.byIcon(icon)));
@@ -250,9 +279,149 @@ void main() {
         expect(title('teenti'), findsNothing);
         expect(bar(), shown ? findsOneWidget : findsNothing, reason: tab);
       }
+      await openProfile(t);
+      expect(title('Profile'), findsOneWidget);
+      expect(bar(), elsewhere ? findsOneWidget : findsNothing);
       await finish(t);
     });
   }
+
+  testWidgets('the profile page has what the tabs leave out', (t) async {
+    permissions = [
+      'sell',
+      'reports.view',
+      'sales.view',
+      'products.edit',
+      'collections.view',
+      'customers.view',
+    ];
+    await start(t);
+    Finder title(String text) =>
+        find.descendant(of: find.byType(AppBar), matching: find.text(text));
+
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.text('Collections'), findsOneWidget);
+    expect(find.text('Customers'), findsNothing);
+    await openProfile(t);
+    for (final name in [
+      'Subscription',
+      'Change password',
+      'Sign out',
+      'Test Shop',
+      'Customers',
+    ]) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    expect(find.text('Collections'), findsNothing);
+
+    await t.ensureVisible(find.text('Customers'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Customers'));
+    await t.pumpAndSettle();
+    expect(title('Customers'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(title('Profile'), findsOneWidget);
+    await t.binding.handlePopRoute(); // the phone's own Back
+    await t.pumpAndSettle();
+    expect(title('teenti'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('one tab or none: no tab bar, the profile still opens',
+      (t) async {
+    role = 'staff';
+    permissions = ['sell'];
+    await start(t);
+    expect(find.byType(NavigationBar), findsNothing);
+    await openProfile(t);
+    expect(find.text('Sign out'), findsOneWidget);
+    await finish(t);
+
+    permissions = [];
+    await start(t);
+    expect(find.text('Sign out'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('without codes the profile keeps the old password form',
+      (t) async {
+    await start(t);
+    await openProfile(t);
+    await t.tap(find.text('Neema'));
+    await t.pumpAndSettle();
+    expect(find.text('My details'), findsNothing);
+    await t.tap(find.text('Change password'));
+    await t.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Send code'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('a new email needs the password and the code', (t) async {
+    codes = true;
+    await start(t);
+    await openProfile(t);
+    await t.tap(find.text('Neema'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Email'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Send code'));
+    await t.pump();
+    expect(find.text('Enter your current password.'), findsOneWidget);
+    expect(codeCalls, isEmpty);
+
+    await t.enterText(find.byType(TextField).at(0), 'secret');
+    await t.enterText(find.byType(TextField).at(1), 'new@example.com');
+    await t.tap(find.text('Send code'));
+    await t.pumpAndSettle();
+    expect(codeCalls.single, {
+      'path': '/me/verification',
+      'change': 'email',
+      'current_password': 'secret',
+      'value': 'new@example.com',
+    });
+    expect(find.textContaining('n***@example.com'), findsOneWidget);
+
+    await t.enterText(find.byType(TextField).last, '000000');
+    await t.pump();
+    await t.tap(find.text('Confirm'));
+    await t.pumpAndSettle();
+    expect(find.text('Wrong code.'), findsOneWidget);
+
+    await t.enterText(find.byType(TextField).last, '123456');
+    await t.pump();
+    await t.tap(find.text('Confirm'));
+    await t.pumpAndSettle();
+    expect(find.text('Email changed.'), findsOneWidget);
+    expect(find.text('My details'), findsOneWidget);
+    expect(find.text('new@example.com'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('a new password is only sent with the code', (t) async {
+    codes = true;
+    await start(t);
+    await openProfile(t);
+    await t.tap(find.text('Change password'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).at(0), 'secret');
+    await t.enterText(find.byType(TextField).at(1), 'new-secret');
+    await t.enterText(find.byType(TextField).at(2), 'new-secret');
+    await t.tap(find.text('Send code'));
+    await t.pumpAndSettle();
+    expect(codeCalls.single, isNot(contains('new_password')));
+    expect(codeCalls.single.values, isNot(contains('new-secret')));
+
+    await t.enterText(find.byType(TextField).last, '123456');
+    await t.pump();
+    await t.tap(find.text('Confirm'));
+    await t.pumpAndSettle();
+    expect(codeCalls.last['new_password'], 'new-secret');
+    expect(find.text('Password changed.'), findsOneWidget);
+    await finish(t);
+  });
 
   testWidgets('no package: nothing is shown', (t) async {
     package = null;
@@ -347,25 +516,31 @@ void main() {
     expect(appState.language, 'sw');
   });
 
-  testWidgets('settings: only the owner gets Add Shop Branch', (t) async {
-    for (final (who, found) in [
-      ('owner', findsOneWidget),
-      ('manager', findsNothing),
-    ]) {
-      role = who;
-      await start(t);
-      await t.tap(find.byIcon(Icons.settings_rounded).last);
-      await t.pumpAndSettle();
-      await t.drag(find.byType(ListView), const Offset(0, -900));
-      await t.pumpAndSettle();
-      expect(find.text('Add Shop Branch'), found, reason: who);
-      await finish(t);
-    }
+  testWidgets('shops: a page of its own, only the owner can add one',
+      (t) async {
+    await start(t);
+    await openProfile(t);
+    expect(find.text('Add Shop Branch'), findsNothing); // it is one tap in
+    await t.ensureVisible(find.text('Shops'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Shops'));
+    await t.pumpAndSettle();
+    expect(find.text('Main Shop'), findsOneWidget);
+    expect(find.text('Active Shop'), findsOneWidget);
+    expect(find.text('Add Shop Branch'), findsOneWidget);
+    await finish(t);
+
+    // One shop and not the owner: nothing to choose or add.
+    role = 'manager';
+    await start(t);
+    await openProfile(t);
+    expect(find.text('Shops'), findsNothing);
+    await finish(t);
   });
 
   testWidgets('settings: signing out asks first', (t) async {
     await start(t);
-    await t.tap(find.byIcon(Icons.settings_rounded).last);
+    await openProfile(t);
     await t.pumpAndSettle();
     await t.tap(find.text('Sign out'));
     await t.pumpAndSettle();
@@ -393,7 +568,7 @@ void main() {
       package = pkg('active', endsInDays: 3); // the bar shows as well
       permissions = [...permissions, 'shops.edit'];
       await start(t);
-      await t.tap(find.byIcon(Icons.settings_rounded).last);
+      await openProfile(t);
       await t.pumpAndSettle();
       expect(find.textContaining('neema@example.com'), findsOneWidget);
       expect(find.byType(PackageCard), findsNothing);

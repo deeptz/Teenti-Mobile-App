@@ -366,7 +366,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     controller: _opening[s.id],
                     keyboardType: number,
                     decoration: InputDecoration(
-                      labelText: s.name,
+                      labelText: titleCase(s.name),
                       prefixIcon: const Icon(Icons.storefront_rounded),
                     ),
                   ),
