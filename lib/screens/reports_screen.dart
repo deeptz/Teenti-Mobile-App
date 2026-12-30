@@ -216,11 +216,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            money(amount),
-            style: (strong ? text.titleMedium : text.titleSmall)
-                ?.tabular
-                .copyWith(color: color),
+          // Shrinks with large system text, so the label keeps its room.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                money(amount),
+                style: (strong ? text.titleMedium : text.titleSmall)
+                    ?.tabular
+                    .copyWith(color: color),
+              ),
+            ),
           ),
         ],
       ),

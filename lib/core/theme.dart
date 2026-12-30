@@ -1,4 +1,7 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+
+import '../widgets/doodle_background.dart';
 
 /// Digits of equal width, so money and quantities line up in columns and do not
 /// jump when they change: `theme.textTheme.titleMedium?.tabular`.
@@ -80,6 +83,14 @@ class AppTheme {
   static final ThemeData light = _light();
   static final ThemeData dark = _dark();
 
+  /// Each page has the doodle behind it, so the scaffolds are see-through.
+  static const _pageTransitions = PageTransitionsTheme(builders: {
+    TargetPlatform.android:
+        DoodleTransitionsBuilder(PredictiveBackPageTransitionsBuilder()),
+    TargetPlatform.iOS:
+        DoodleTransitionsBuilder(CupertinoPageTransitionsBuilder()),
+  });
+
   static ThemeData _light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: brand,
@@ -93,8 +104,8 @@ class AppTheme {
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       listTileTheme: _listTileTheme(text, scheme),
-      // Grey enough for the white bars and cards to stand out.
-      scaffoldBackgroundColor: const Color(0xFFF6F7F8),
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: _pageTransitions,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         toolbarHeight: _toolbarHeight,
@@ -106,6 +117,8 @@ class AppTheme {
             text.headlineSmall?.copyWith(color: const Color(0xFF1F2937)),
       ),
       inputDecorationTheme: _inputText.copyWith(
+        filled: true, // the doodle would show through
+        fillColor: Colors.white,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -207,7 +220,7 @@ class AppTheme {
             if (states.contains(WidgetState.selected)) {
               return brand;
             }
-            return Colors.transparent;
+            return Colors.white; // not see-through: the doodle is behind it
           }),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
@@ -243,6 +256,8 @@ class AppTheme {
       textTheme: textTheme,
       primaryTextTheme: textTheme,
       listTileTheme: _listTileTheme(text, scheme),
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: _pageTransitions,
       appBarTheme: AppBarTheme(
         centerTitle: false,
         toolbarHeight: _toolbarHeight,
@@ -250,6 +265,8 @@ class AppTheme {
         titleTextStyle: text.headlineSmall,
       ),
       inputDecorationTheme: _inputText.copyWith(
+        filled: true,
+        fillColor: scheme.surface,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

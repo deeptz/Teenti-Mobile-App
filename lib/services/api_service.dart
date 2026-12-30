@@ -125,14 +125,14 @@ class ApiService {
       CodeRequest.fromJson(_obj(await client.post('/me/verification', body: {
         'change': change,
         'current_password': currentPassword,
-        if (value != null) 'value': value,
+        'value': ?value,
       })));
 
   /// POST /me/verification/{id}/confirm : makes the change.
   Future<void> confirmCode(String id, String code, {String? newPassword}) =>
       client.post('/me/verification/$id/confirm', body: {
         'code': code,
-        if (newPassword != null) 'new_password': newPassword,
+        'new_password': ?newPassword,
       });
 
   // ------------------------------------- shops, categories and products

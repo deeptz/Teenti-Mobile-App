@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:teenti_app/core/format.dart';
+import 'package:teenti_app/core/i18n.dart';
 import 'package:teenti_app/main.dart';
 import 'package:teenti_app/models/models.dart';
 import 'package:teenti_app/screens/payment_sheet.dart';
@@ -75,6 +77,8 @@ List<Map<String, String>> productQueries = [];
 List<Map<String, dynamic>> shops = [];
 int? staffShop;
 List<String?> askedShops = [];
+List<Map<String, dynamic>>? salesRows;
+bool moreFails = false;
 
 Future<http.Response> server(http.Request r) async {
   http.Response ok(Object? data) =>
@@ -117,6 +121,20 @@ Future<http.Response> server(http.Request r) async {
   if (path == '/reports/summary' || (path == '/sales' && r.method == 'GET')) {
     askedShops.add(r.url.queryParameters['shop_id']);
   }
+  if (path == '/sales' && r.method == 'GET' && salesRows != null) {
+    final before = r.url.queryParameters['before'];
+    if (before == null || !moreFails) {
+      final rows = salesRows!;
+      final page = before == null ? rows.take(50) : rows.skip(50);
+      return http.Response(
+          jsonEncode({
+            'data': page.toList(),
+            'next_before':
+                before == null && rows.length > 50 ? 'page2' : null,
+          }),
+          200);
+    }
+  }
   if (path == '/reports/summary' && summary != null) return ok(summary);
   if (path == '/sales/quote') {
     return ok({'items': [], 'subtotal': 3200, 'vat_total': 0, 'total': 3200});
@@ -154,6 +172,8 @@ void main() {
     productQueries = [];
     staffShop = null;
     askedShops = [];
+    salesRows = null;
+    moreFails = false;
     shops = [
       {'id': 1, 'name': 'Main Shop'}
     ];
@@ -167,7 +187,7 @@ void main() {
   }
 
   Future<void> openProfile(WidgetTester t) async {
-    await t.tap(find.byTooltip('Profile'));
+    await t.tap(find.byTooltip(tr('Profile')));
     await t.pumpAndSettle();
   }
 
@@ -619,6 +639,77 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('sales: by day in Tanzania, voided sales not in the total',
+      (t) async {
+    permissions = ['sell', 'sales.view', 'costs.view'];
+    final now = tzNow();
+    // Half past midnight in Tanzania is still the day before in UTC.
+    final early = DateTime.utc(now.year, now.month, now.day, 0, 30)
+        .subtract(const Duration(hours: 3));
+    Map<String, dynamic> sale(int id, DateTime at, num total, String status) =>
+        {
+          'id': id,
+          'receipt_no': 'R-$id',
+          'created_at': at.toIso8601String(),
+          'payment_method': 'cash',
+          'total': total,
+          'profit': 77,
+          'status': status,
+        };
+    salesRows = [
+      sale(3, early, 5000, 'completed'),
+      sale(2, early, 900, 'voided'),
+      sale(1, early.subtract(const Duration(days: 1)), 2000, 'completed'),
+    ];
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.receipt_long_rounded)));
+    await t.pumpAndSettle();
+    expect(find.text('Today'), findsNWidgets(2)); // the filter and the day
+    expect(find.text('Yesterday'), findsOneWidget);
+    expect(find.text('TZS 5,000'), findsNWidgets(2)); // the sale and the day
+    expect(find.text('00:30 · Cash'), findsNWidgets(3));
+    expect(find.text('Voided'), findsOneWidget);
+    expect(find.textContaining('Profit'), findsNothing);
+    await finish(t);
+  });
+
+  testWidgets('sales: the next ones load while scrolling', (t) async {
+    permissions = ['sell', 'sales.view'];
+    salesRows = [
+      for (var i = 1; i <= 60; i++)
+        {
+          'id': i,
+          'receipt_no': 'R-$i',
+          'created_at': '2026-01-05T09:00:00Z',
+          'payment_method': 'cash',
+          'total': 100,
+        }
+    ];
+    moreFails = true;
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.receipt_long_rounded)));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('R-1'), findsOneWidget);
+    expect(find.text('R-50'), findsNothing); // not built yet
+
+    final list = find.descendant(
+        of: find.byType(CustomScrollView), matching: find.byType(Scrollable));
+    await t.scrollUntilVisible(find.text('Try again'), 400, scrollable: list);
+    await t.pumpAndSettle();
+    expect(find.text('R-50'), findsOneWidget); // the list is still there
+    moreFails = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('R-60'), 400, scrollable: list);
+    expect(find.text('Try again'), findsNothing);
+    await finish(t);
+  });
+
   testWidgets('shop staff only ask for their own shop', (t) async {
     role = 'staff';
     staffShop = 2;
@@ -717,14 +808,16 @@ void main() {
     await t.scrollUntilVisible(find.text('SW'), 200,
         scrollable: find.byType(Scrollable).last);
     await t.pumpAndSettle();
+    IconData? thumb() =>
+        t.widget<Switch>(find.byType(Switch)).thumbIcon?.resolve({})?.icon;
     await t.tap(find.byType(Switch));
     await t.pumpAndSettle();
     expect(appState.themeMode, ThemeMode.dark);
-    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+    expect(thumb(), Icons.dark_mode_rounded);
     await t.tap(find.text('App Theme')); // the row works too
     await t.pumpAndSettle();
     expect(appState.themeMode, ThemeMode.light);
-    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    expect(thumb(), Icons.light_mode_rounded);
     await t.tap(find.text('SW'));
     await t.pumpAndSettle();
     expect(appState.language, 'sw');

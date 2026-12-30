@@ -230,9 +230,10 @@ class _TillScreenState extends State<TillScreen> {
         } else {
           middleContent = GridView.builder(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 190,
-              mainAxisExtent: 108,
+              // The cards grow with the system text size.
+              mainAxisExtent: 28 + MediaQuery.textScalerOf(context).scale(80),
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
             ),
@@ -527,9 +528,13 @@ class _TillScreenState extends State<TillScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
-                    child: Text(
-                      money(p.sellingPrice),
-                      style: Theme.of(context).textTheme.titleSmall?.tabular,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        money(p.sellingPrice),
+                        style: Theme.of(context).textTheme.titleSmall?.tabular,
+                      ),
                     ),
                   ),
                   if (out || p.lowStock)
