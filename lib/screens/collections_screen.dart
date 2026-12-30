@@ -181,6 +181,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           ),
           const SectionTitle('Payments'),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),

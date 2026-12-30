@@ -166,6 +166,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           const SizedBox(height: 16),
           if (_shops.length > 1)
             DropdownButtonFormField<int>(
+              style: Theme.of(context).textTheme.bodyMedium,
               value: _shopId,
               decoration: InputDecoration(
                 labelText: _type == 'transfer' ? 'From shop' : 'Shop',
@@ -191,6 +192,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           if (_type == 'transfer') ...[
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
+              style: Theme.of(context).textTheme.bodyMedium,
               value: _toShopId,
               decoration: const InputDecoration(
                 labelText: 'To shop',
@@ -208,6 +210,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           ],
           const SizedBox(height: 12),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _qty,
             keyboardType: number,
             decoration: InputDecoration(
@@ -222,6 +225,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
             if (appState.can('costs.view')) ...[
               const SizedBox(height: 12),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _unitCost,
                 keyboardType: number,
                 decoration: InputDecoration(
@@ -251,6 +255,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           ],
           const SizedBox(height: 12),
           TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _note,
             decoration: const InputDecoration(
               labelText: 'Note (optional)',

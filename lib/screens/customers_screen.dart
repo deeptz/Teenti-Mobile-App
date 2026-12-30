@@ -76,6 +76,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
           child: TextField(
+            style: Theme.of(context).textTheme.bodyMedium,
             controller: _search,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _load(),

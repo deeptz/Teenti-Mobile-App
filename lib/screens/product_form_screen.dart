@@ -95,6 +95,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 16),
             TextField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: c,
               autofocus: true,
               decoration: const InputDecoration(
@@ -237,6 +238,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _name,
               decoration: const InputDecoration(
                 labelText: 'Name',
@@ -246,6 +248,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _sku,
               decoration: const InputDecoration(
                 labelText: 'SKU / Barcode (optional)',
@@ -257,6 +260,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               children: [
                 Expanded(
                   child: DropdownButtonFormField<int?>(
+                    style: Theme.of(context).textTheme.bodyMedium,
                     value: _categories.any((c) => c.id == _categoryId)
                         ? _categoryId
                         : null,
@@ -287,6 +291,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _unit,
               decoration: const InputDecoration(
                 labelText: 'Unit',
@@ -296,6 +301,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ),
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _selling,
               keyboardType: number,
               decoration: const InputDecoration(
@@ -309,6 +315,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             if (_canSeeCosts) ...[
               const SizedBox(height: 12),
               TextFormField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _buying,
                 keyboardType: number,
                 decoration: const InputDecoration(
@@ -320,6 +327,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             ],
             const SizedBox(height: 12),
             TextFormField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: _reorder,
               keyboardType: number,
               decoration: const InputDecoration(
@@ -350,6 +358,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: TextField(
+                    style: Theme.of(context).textTheme.bodyMedium,
                     controller: _opening[s.id],
                     keyboardType: number,
                     decoration: InputDecoration(

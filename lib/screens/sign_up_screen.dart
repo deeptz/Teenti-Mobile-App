@@ -263,6 +263,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
+          style: Theme.of(context).textTheme.bodyMedium,
           controller: c,
           enabled: !_busy,
           keyboardType: keyboard,
@@ -314,6 +315,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             ? null
                             : tr('Enter a valid email')),
                 TextFormField(
+                  style: Theme.of(context).textTheme.bodyMedium,
                   controller: _password,
                   enabled: !_busy,
                   obscureText: _hide,

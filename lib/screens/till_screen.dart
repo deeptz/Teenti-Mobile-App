@@ -5,11 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import '../core/i18n.dart';
-import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
-import 'charge_screen.dart';
+import 'payment_sheet.dart';
 import 'payment_wait_screen.dart';
 
 enum TillViewMode { cart, catalog }
@@ -61,8 +60,7 @@ class _TillScreenState extends State<TillScreen> {
   Future<void> _charge() async {
     if (appState.cart.isEmpty) return;
     HapticFeedback.mediumImpact();
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const ChargeScreen()));
+    await showPaymentSheet(context);
     if (mounted) _checkPending();
   }
 
@@ -100,6 +98,7 @@ class _TillScreenState extends State<TillScreen> {
               ),
               const SizedBox(height: 16),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: qty,
                 autofocus: true,
                 keyboardType:
@@ -113,6 +112,7 @@ class _TillScreenState extends State<TillScreen> {
               if (canPrice) ...[
                 const SizedBox(height: 12),
                 TextField(
+                  style: Theme.of(context).textTheme.bodyMedium,
                   controller: price,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
@@ -255,6 +255,7 @@ class _TillScreenState extends State<TillScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
               child: TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _search,
                 onChanged: (_) {
                   if (_search.text.isNotEmpty &&
@@ -305,8 +306,8 @@ class _TillScreenState extends State<TillScreen> {
                           ),
                           ButtonSegment<TillViewMode>(
                             value: TillViewMode.catalog,
-                            label: Text(tr('Browse Catalog')),
-                            icon: Icon(Icons.grid_view_rounded),
+                            label: Text(tr('Add More Items')),
+                            icon: const Icon(Icons.add_rounded),
                           ),
                         ],
                         selected: {_viewMode},
@@ -338,154 +339,103 @@ class _TillScreenState extends State<TillScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade300),
       ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLow,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(15)),
+      child: ListView.separated(
+        padding: const EdgeInsets.all(8),
+        itemCount: cart.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (_, i) {
+          final l = cart[i];
+          return Dismissible(
+            key: ValueKey(l.product.id),
+            direction: DismissDirection.endToStart,
+            background: Container(
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.only(right: 16),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.error,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.white,
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.shopping_bag_outlined,
-                      size: 20,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr('SELECTED ITEMS CART'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _viewMode = TillViewMode.catalog);
-                  },
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: Text(tr('Add More Items')),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(40, 36),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(8),
-              itemCount: cart.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) {
-                final l = cart[i];
-                return Dismissible(
-                  key: ValueKey(l.product.id),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 16),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.error,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: Colors.white,
-                    ),
-                  ),
-                  onDismissed: (_) => _removeLineWithUndo(l),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 6, horizontal: 4),
-                    child: Row(
+            onDismissed: (_) => _removeLineWithUndo(l),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                  vertical: 6, horizontal: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l.product.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                money(l.unitPrice ?? l.product.sellingPrice),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures()
-                                  ],
-                                ),
-                              ),
+                        Text(
+                          l.product.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          money(l.unitPrice ?? l.product.sellingPrice),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures()
                             ],
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
-                          iconSize: 24,
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            appState.setQty(l, l.qty - 1);
-                          },
-                        ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => _editLine(l),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade300),
-                            ),
-                            child: Text(
-                              '${qtyText(l.qty)} ${l.product.unit}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.add_circle_outline_rounded),
-                          iconSize: 24,
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            final err = appState.setQty(l, l.qty + 1);
-                            if (err != null) toast(context, err);
-                          },
                         ),
                       ],
                     ),
                   ),
-                );
-              },
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline_rounded),
+                    iconSize: 24,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      appState.setQty(l, l.qty - 1);
+                    },
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _editLine(l),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.grey.shade300),
+                      ),
+                      child: Text(
+                        '${qtyText(l.qty)} ${l.product.unit}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline_rounded),
+                    iconSize: 24,
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      final err = appState.setQty(l, l.qty + 1);
+                      if (err != null) toast(context, err);
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -569,10 +519,8 @@ class _TillScreenState extends State<TillScreen> {
   }
 
   Widget _bottomActionBar(BuildContext context) {
-    final cart = appState.cart;
     final theme = Theme.of(context);
-    final hasItems = cart.isNotEmpty;
-    final totalQty = cart.fold<double>(0, (a, l) => a + l.qty);
+    final hasItems = appState.cart.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -592,50 +540,7 @@ class _TillScreenState extends State<TillScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (hasItems) ...[
-              InkWell(
-                onTap: _charge,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppTheme.brand.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: AppTheme.brand.withValues(alpha: 0.4)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.payments_rounded,
-                        color: AppTheme.brand,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          appState.language == 'sw'
-                              ? 'Bofya hapa kuchagua njia ya malipo (Taslimu / Mtandao wa simu) →'
-                              : 'Tap here to select payment method (Cash / Mobile Money) →',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.brand,
-                          ),
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: AppTheme.brand,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ] else ...[
+            if (!hasItems)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Row(
@@ -662,56 +567,19 @@ class _TillScreenState extends State<TillScreen> {
                   ],
                 ),
               ),
-            ],
-            Row(
-              children: [
-                if (hasItems) ...[
-                  OutlinedButton(
-                    // The theme's minimum width is infinite, which a Row
-                    // cannot lay out.
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      appState.clearCart();
-                    },
-                    child: Text(tr('Clear')),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: hasItems ? _charge : null,
-                    icon: hasItems
-                        ? Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              qtyText(totalQty),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          )
-                        : const Icon(Icons.touch_app_rounded),
-                    label: Text(
-                      hasItems
-                          ? (appState.language == 'sw'
-                              ? 'Lipa (Taslimu / Mtandao wa simu / Kadi) →'
-                              : 'Proceed to Payment (Cash / Mobile Money) →')
-                          : (appState.language == 'sw'
-                              ? 'Chagua bidhaa kwanza'
-                              : 'Select items to proceed'),
-                    ),
-                  ),
-                ),
-              ],
+            FilledButton(
+              // The main button of the sale is larger than the others.
+              style: FilledButton.styleFrom(
+                textStyle: theme.textTheme.titleMedium,
+              ),
+              onPressed: hasItems ? _charge : null,
+              child: Text(
+                hasItems
+                    ? tr('Complete sale')
+                    : (appState.language == 'sw'
+                        ? 'Chagua bidhaa kwanza'
+                        : 'Select items to proceed'),
+              ),
             ),
           ],
         ),

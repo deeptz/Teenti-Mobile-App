@@ -148,15 +148,15 @@ class TeentiPackage {
   /// Sales, stock and reports are closed.
   bool get isBlocked => isEnded || isUnpaid;
 
-  /// Paid, but due within 7 days.
+  /// Still working, but the paid time or free month ends within 7 days.
   bool isDueSoon(DateTime now) =>
-      !isFree &&
       !isGrace &&
       !isBlocked &&
       endsAt != null &&
       !now.isBefore(endsAt!.subtract(const Duration(days: 7)));
 
-  /// True when the owner should see a warning bar.
+  /// True when there is something to tell the owner. The pop-up after sign-in
+  /// covers the whole free month; the bar shows less (see PackageBar).
   bool needsWarning(DateTime now) =>
       endsAt != null && (isFree || isGrace || isDueSoon(now));
 }

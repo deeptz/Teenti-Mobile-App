@@ -34,6 +34,7 @@ class AccountScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: current,
                 obscureText: true,
                 decoration: const InputDecoration(
@@ -43,6 +44,7 @@ class AccountScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: next,
                 obscureText: true,
                 decoration: const InputDecoration(
@@ -52,6 +54,7 @@ class AccountScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: confirm,
                 obscureText: true,
                 decoration: const InputDecoration(

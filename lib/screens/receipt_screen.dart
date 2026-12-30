@@ -66,6 +66,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             ),
             const SizedBox(height: 16),
             TextField(
+              style: Theme.of(context).textTheme.bodyMedium,
               controller: controller,
               keyboardType: TextInputType.phone,
               autofocus: true,
@@ -154,6 +155,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               ),
               const SizedBox(height: 16),
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: reason,
                 autofocus: true,
                 decoration: const InputDecoration(

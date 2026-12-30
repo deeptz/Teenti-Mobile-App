@@ -152,6 +152,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                     const SizedBox(height: 20),
                     TextFormField(
+                      style: Theme.of(context).textTheme.bodyMedium,
                       controller: _email,
                       keyboardType: TextInputType.emailAddress,
                       autofillHints: const [AutofillHints.email],
@@ -165,6 +166,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
+                      style: Theme.of(context).textTheme.bodyMedium,
                       controller: _password,
                       obscureText: _hide,
                       autofillHints: const [AutofillHints.password],

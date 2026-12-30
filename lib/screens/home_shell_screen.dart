@@ -299,12 +299,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(
-              d.usesShop && shop != null && !appState.canPickShop
-                  ? '${tr(d.label)} · ${shop.name}'
-                  : tr(d.label),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+            // The till shows the logo, every other tab its own name.
+            title: d.page is TillScreen
+                ? const TeentiLogo()
+                : Text(
+                    d.usesShop && shop != null && !appState.canPickShop
+                        ? '${tr(d.label)} · ${shop.name}'
+                        : tr(d.label),
+                  ),
             actions: [
               if (d.usesShop && appState.canPickShop)
                 Padding(
@@ -318,33 +320,48 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         color: AppTheme.brand.withValues(alpha: 0.3),
                       ),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        value: shop?.id,
-                        icon: const Icon(
-                          Icons.arrow_drop_down_rounded,
-                          color: AppTheme.brand,
-                        ),
-                        items: [
-                          for (final s in me.shops)
-                            DropdownMenuItem(
-                              value: s.id,
-                              child: Text(
-                                s.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: AppTheme.brand,
+                    // Long shop names are cut short, never the logo.
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width - 200,
+                    ),
+                    child: IntrinsicWidth(
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: shop?.id,
+                          isExpanded: true,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(color: AppTheme.brand),
+                          icon: const Icon(
+                            Icons.arrow_drop_down_rounded,
+                            color: AppTheme.brand,
+                          ),
+                          selectedItemBuilder: (_) => [
+                            for (final s in me.shops)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  s.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                            ),
-                        ],
-                        onChanged: (id) {
-                          if (id == null) return;
-                          HapticFeedback.selectionClick();
-                          appState.selectShop(
-                              me.shops.firstWhere((s) => s.id == id));
-                        },
+                          ],
+                          items: [
+                            for (final s in me.shops)
+                              DropdownMenuItem(
+                                value: s.id,
+                                child: Text(s.name, maxLines: 2),
+                              ),
+                          ],
+                          onChanged: (id) {
+                            if (id == null) return;
+                            HapticFeedback.selectionClick();
+                            appState.selectShop(
+                                me.shops.firstWhere((s) => s.id == id));
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -374,7 +391,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           body: Column(
             children: [
-              const PackageBar(),
+              PackageBar(
+                showDueSoon: d.page is ReportsScreen || d.page is SettingsScreen,
+              ),
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),

@@ -7,6 +7,7 @@ import '../core/links.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import 'common.dart';
+import 'settings_tile.dart';
 
 /// Opens a teenti.com page in the browser, or says so when it can't.
 Future<void> openWebPage(BuildContext context, String url) async {
@@ -45,9 +46,12 @@ String? packageWarning(TeentiPackage p, DateTime now, {String lang = 'en'}) {
 }
 
 /// A small bar for the owner before access stops. Staff can't pay, so they
-/// never see it.
+/// never see it. Overdue shows everywhere; the last 7 days before the due date
+/// only where [showDueSoon] is true, to stay out of the way while selling.
 class PackageBar extends StatelessWidget {
-  const PackageBar({super.key});
+  const PackageBar({super.key, required this.showDueSoon});
+
+  final bool showDueSoon;
 
   @override
   Widget build(BuildContext context) {
@@ -59,11 +63,15 @@ class PackageBar extends StatelessWidget {
         if (me == null || package == null || !me.user.isOwner) {
           return const SizedBox.shrink();
         }
-        final text =
-            packageWarning(package, DateTime.now(), lang: appState.language);
+        final now = DateTime.now();
+        if (!package.isGrace && !(showDueSoon && package.isDueSoon(now))) {
+          return const SizedBox.shrink();
+        }
+        final text = packageWarning(package, now, lang: appState.language);
         if (text == null) return const SizedBox.shrink();
 
-        final scheme = Theme.of(context).colorScheme;
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
         final late = package.isGrace;
         final fg = late ? scheme.onErrorContainer : scheme.onPrimaryContainer;
         return Material(
@@ -77,7 +85,10 @@ class PackageBar extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(text, style: TextStyle(fontSize: 13, color: fg)),
+                    child: Text(
+                      text,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: fg),
+                    ),
                   ),
                 ),
                 TextButton(
@@ -118,6 +129,49 @@ Future<void> showPackagePopup(BuildContext context, String message) {
   );
 }
 
+/// The package's status in its own color, e.g. a green "Active".
+class PackageStatusPill extends StatelessWidget {
+  const PackageStatusPill(this.package, {super.key});
+
+  final TeentiPackage package;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    final (label, color) = switch (package.status) {
+      'free' => ('Free month', Colors.blue.shade700),
+      'grace' => ('Overdue', Colors.orange.shade800),
+      'ended' => ('Ended', error),
+      'unpaid' => ('Not paid', error),
+      _ => ('Active', Colors.green.shade700),
+    };
+    return Pill(tr(label), color: color);
+  }
+}
+
+/// The subscription drawer, from the row in My account.
+Future<void> showSubscriptionSheet(
+    BuildContext context, TeentiPackage package) {
+  return showAppBottomSheet<void>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Subscription'), style: Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            PackageCard(package),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 /// The package's name, status and dates (for the owner). Prices and limits can
 /// change, so they are only on the website.
 class PackageCard extends StatelessWidget {
@@ -129,13 +183,6 @@ class PackageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final p = package;
-    final (label, color) = switch (p.status) {
-      'free' => ('Free month', Colors.blue.shade700),
-      'grace' => ('Overdue', Colors.orange.shade800),
-      'ended' => ('Ended', scheme.error),
-      'unpaid' => ('Not paid', scheme.error),
-      _ => ('Active', Colors.green.shade700),
-    };
     final sw = appState.language == 'sw';
     final ends = p.endsAt;
     String? dates;
@@ -156,23 +203,21 @@ class PackageCard extends StatelessWidget {
     return Card(
       elevation: 0,
       color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          ListTile(
-            leading: Icon(Icons.workspace_premium_rounded, color: scheme.primary),
-            title: Text(
-              p.name ?? tr('No package chosen'),
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: dates == null ? null : Text(dates),
-            trailing: Pill(tr(label), color: color),
+          SettingsTile(
+            leading: const Icon(Icons.workspace_premium_rounded),
+            title: p.name ?? tr('No package chosen'),
+            strong: true,
+            subtitle: dates,
+            trailing: PackageStatusPill(p),
           ),
-          const Divider(height: 1),
-          ListTile(
+          SettingsTile(
             leading: const Icon(Icons.sell_outlined),
-            title: Text(tr('View packages and prices')),
-            subtitle: Text(tr('Opens teenti.com')),
-            trailing: const Icon(Icons.launch_rounded, size: 18),
+            title: tr('View packages and prices'),
+            subtitle: tr('Opens teenti.com'),
+            trailing: const Icon(Icons.launch_rounded, size: 20),
             onTap: () => openWebPage(context, webBillingUrl),
           ),
         ],

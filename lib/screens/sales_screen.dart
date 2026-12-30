@@ -125,6 +125,7 @@ class _SalesScreenState extends State<SalesScreen> {
           child: Column(
             children: [
               TextField(
+                style: Theme.of(context).textTheme.bodyMedium,
                 controller: _search,
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _load(),

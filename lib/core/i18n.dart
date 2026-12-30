@@ -22,15 +22,19 @@ class Tr {
     'Language': {'en': 'Language', 'sw': 'Lugha ya Programu'},
     'Light': {'en': 'Light', 'sw': 'Nuru'},
     'Dark': {'en': 'Dark', 'sw': 'Giza'},
-    'System': {'en': 'System', 'sw': 'Mfumo wa Simu'},
     'English': {'en': 'English', 'sw': 'Kiingereza'},
     'Kiswahili': {'en': 'Kiswahili', 'sw': 'Kiswahili'},
-    'Security & Administration': {
-      'en': 'Security & Administration',
-      'sw': 'Usalama na Utawala'
-    },
     'Change password': {'en': 'Change password', 'sw': 'Badilisha Nenosiri'},
     'Sign out': {'en': 'Sign out', 'sw': 'Toka kwenye Akaunti'},
+    'Sign out?': {'en': 'Sign out?', 'sw': 'Utoke kwenye akaunti?'},
+    'You will need your email and password to sign in again.': {
+      'en': 'You will need your email and password to sign in again.',
+      'sw': 'Utahitaji barua pepe na nenosiri lako kuingia tena.',
+    },
+    'The items in the cart will be removed.': {
+      'en': 'The items in the cart will be removed.',
+      'sw': 'Bidhaa zilizo kwenye kikapu zitaondolewa.',
+    },
 
     'My account': {'en': 'My account', 'sw': 'Akaunti Yangu'},
 
@@ -209,13 +213,10 @@ class Tr {
       'en': 'Shops & Multi-Shop Tracking',
       'sw': 'Maduka na Ufuatiliaji wa Maduka'
     },
+    'Subscription': {'en': 'Subscription', 'sw': 'Kifurushi'},
+    'Shops': {'en': 'Shops', 'sw': 'Maduka'},
     'Add Shop Branch': {'en': 'Add Shop Branch', 'sw': 'Ongeza Duka Jipya'},
     'Active Shop': {'en': 'Active Shop', 'sw': 'Duka la Sasa'},
-    'Shop Name': {'en': 'Shop Name', 'sw': 'Jina la Duka'},
-    'Location (optional)': {
-      'en': 'Location (optional)',
-      'sw': 'Eneo la Duka (mfn. Kariakoo)'
-    },
 
     // Till & POS
     'Search name or SKU': {'en': 'Search name or SKU', 'sw': 'Tafuta jina au SKU'},
@@ -224,9 +225,14 @@ class Tr {
       'sw': 'Tafuta jina au SKU kuongeza bidhaa'
     },
     'Selected Items': {'en': 'Selected Items', 'sw': 'Bidhaa Zilizochaguliwa'},
-    'Browse Catalog': {'en': 'Browse Catalog', 'sw': 'Tazama Bidhaa Zote'},
-    'Complete Sale': {'en': 'Complete Sale', 'sw': 'Kamilisha Mauzo'},
-    'Clear': {'en': 'Clear', 'sw': 'Futa Cart'},
+    'Complete sale': {'en': 'Complete sale', 'sw': 'Kamilisha mauzo'},
+    'Payment': {'en': 'Payment', 'sw': 'Malipo'},
+    'Total amount': {'en': 'Total amount', 'sw': 'Jumla ya malipo'},
+    'Confirm payment': {'en': 'Confirm payment', 'sw': 'Thibitisha malipo'},
+    'Send payment request': {
+      'en': 'Send payment request',
+      'sw': 'Tuma ombi la malipo',
+    },
     'Add More Items': {'en': 'Add More Items', 'sw': 'Ongeza Bidhaa Zaidi'},
     'Out of stock': {'en': 'Out of stock', 'sw': 'Imekwisha akibani'},
     'Low': {'en': 'Low', 'sw': 'Pungufu'},
@@ -253,9 +259,10 @@ class Tr {
     'Save': {'en': 'Save', 'sw': 'Hifadhi'},
     'Cancel': {'en': 'Cancel', 'sw': 'Ghairi'},
     'Current password': {'en': 'Current password', 'sw': 'Nenosiri la sasa'},
-    'New password (at least 8 characters)': {
-      'en': 'New password (at least 8 characters)',
-      'sw': 'Nenosiri jipya (tarakimu 8+)'
+    'New password': {'en': 'New password', 'sw': 'Nenosiri jipya'},
+    'At least 8 characters': {
+      'en': 'At least 8 characters',
+      'sw': 'Angalau herufi 8',
     },
     'Repeat new password': {'en': 'Repeat new password', 'sw': 'Rudia nenosiri jipya'},
   };

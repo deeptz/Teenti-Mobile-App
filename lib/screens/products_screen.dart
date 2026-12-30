@@ -122,6 +122,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             child: Column(
               children: [
                 TextField(
+                  style: Theme.of(context).textTheme.bodyMedium,
                   controller: _search,
                   onChanged: _searchChanged,
                   enabled: _status != 'restock',

@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:teenti_app/main.dart';
 import 'package:teenti_app/models/models.dart';
-import 'package:teenti_app/screens/charge_screen.dart';
+import 'package:teenti_app/screens/payment_sheet.dart';
 import 'package:teenti_app/screens/package_screen.dart';
 import 'package:teenti_app/screens/payment_wait_screen.dart';
 import 'package:teenti_app/services/app_state.dart';
@@ -216,6 +216,44 @@ void main() {
     await finish(t);
   });
 
+  // Where the bar shows, tab by tab. The titles are checked on the way.
+  for (final (name, status, days, till, elsewhere) in [
+    ('free, early', 'free', 20, false, false),
+    ('free, last week', 'free', 3, false, true),
+    ('paid, last week', 'active', 3, false, true),
+    ('overdue', 'grace', -3, true, true),
+  ]) {
+    testWidgets('bar and titles: $name', (t) async {
+      package = pkg(status, endsInDays: days);
+      permissions = ['sell', 'reports.view', 'sales.view'];
+      await start(t);
+      if (find.text('Later').evaluate().isNotEmpty) {
+        await t.tap(find.text('Later'));
+        await t.pumpAndSettle();
+      }
+      Finder title(String text) =>
+          find.descendant(of: find.byType(AppBar), matching: find.text(text));
+      Finder bar() => find.descendant(
+          of: find.byType(PackageBar), matching: find.text('Pay now'));
+
+      expect(title('teenti'), findsOneWidget);
+      expect(bar(), till ? findsOneWidget : findsNothing);
+      for (final (tab, icon, shown) in [
+        ('Dashboard', Icons.insights_rounded, elsewhere),
+        ('Sales', Icons.receipt_long_rounded, till),
+        ('Settings', Icons.settings_rounded, elsewhere),
+      ]) {
+        await t.tap(find.descendant(
+            of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+        await t.pumpAndSettle();
+        expect(title(tab), findsOneWidget);
+        expect(title('teenti'), findsNothing);
+        expect(bar(), shown ? findsOneWidget : findsNothing, reason: tab);
+      }
+      await finish(t);
+    });
+  }
+
   testWidgets('no package: nothing is shown', (t) async {
     package = null;
     await start(t);
@@ -229,11 +267,11 @@ void main() {
       (t) async {
     await start(t);
     appState.addToCart(appState.products.first);
-    navigatorKey.currentState!
-        .push(MaterialPageRoute<void>(builder: (_) => const ChargeScreen()));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Complete sale'));
     await t.pumpAndSettle();
     final charge = find.descendant(
-        of: find.byType(ChargeScreen), matching: find.byType(FilledButton));
+        of: find.byType(PaymentSheet), matching: find.byType(FilledButton));
 
     package = pkg('ended', endsInDays: -31);
     paid = false;
@@ -247,7 +285,7 @@ void main() {
     paid = true;
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
-    expect(find.byType(ChargeScreen), findsOneWidget);
+    expect(find.byType(PaymentSheet), findsOneWidget);
     expect(appState.cart, hasLength(1));
 
     await t.tap(charge.last);
@@ -289,6 +327,61 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('theme and language are remembered, also after signing out',
+      (t) async {
+    addTearDown(() {
+      appState.themeMode = ThemeMode.light;
+      appState.language = 'en';
+    });
+    await start(t);
+    appState.setThemeMode(ThemeMode.dark);
+    appState.setLanguage('sw');
+    await t.pumpAndSettle();
+    await finish(t);
+
+    // What a fresh start of the app begins with.
+    appState.themeMode = ThemeMode.light;
+    appState.language = 'en';
+    await appState.restoreSession();
+    expect(appState.themeMode, ThemeMode.dark);
+    expect(appState.language, 'sw');
+  });
+
+  testWidgets('settings: only the owner gets Add Shop Branch', (t) async {
+    for (final (who, found) in [
+      ('owner', findsOneWidget),
+      ('manager', findsNothing),
+    ]) {
+      role = who;
+      await start(t);
+      await t.tap(find.byIcon(Icons.settings_rounded).last);
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView), const Offset(0, -900));
+      await t.pumpAndSettle();
+      expect(find.text('Add Shop Branch'), found, reason: who);
+      await finish(t);
+    }
+  });
+
+  testWidgets('settings: signing out asks first', (t) async {
+    await start(t);
+    await t.tap(find.byIcon(Icons.settings_rounded).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Sign out'));
+    await t.pumpAndSettle();
+    expect(find.text('Sign out?'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(appState.signedIn, isTrue);
+
+    await t.tap(find.text('Sign out'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(TextButton, 'Sign out'));
+    await t.pumpAndSettle();
+    expect(appState.signedIn, isFalse);
+    await finish(t);
+  });
+
   for (final lang in ['en', 'sw']) {
     testWidgets('settings on a small phone: account and package ($lang)',
         (t) async {
@@ -303,7 +396,13 @@ void main() {
       await t.tap(find.byIcon(Icons.settings_rounded).last);
       await t.pumpAndSettle();
       expect(find.textContaining('neema@example.com'), findsOneWidget);
+      expect(find.byType(PackageCard), findsNothing);
+      await t.tap(find.text(lang == 'sw' ? 'Kifurushi' : 'Subscription'));
+      await t.pumpAndSettle();
       expect(find.byType(PackageCard), findsOneWidget);
+      await t.tapAt(const Offset(10, 10)); // outside: closes the drawer
+      await t.pumpAndSettle();
+      expect(find.byType(PackageCard), findsNothing);
       expect(find.text(lang == 'sw' ? 'Lipa sasa' : 'Pay now'), findsOneWidget);
       await t.drag(find.byType(ListView), const Offset(0, -900));
       await t.pumpAndSettle();

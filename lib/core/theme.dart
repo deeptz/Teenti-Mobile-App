@@ -63,9 +63,10 @@ class AppTheme {
   /// Input text roles. They have no color on purpose: Material then keeps its
   /// own focused, error and disabled colors.
   static final InputDecorationTheme _inputText = InputDecorationTheme(
-    labelStyle: textTheme.bodyLarge,
+    labelStyle: textTheme.bodyMedium,
+    // Material draws it at 75%, so 17 here is about 13 on the screen.
     floatingLabelStyle: textTheme.bodyLarge,
-    hintStyle: textTheme.bodyLarge,
+    hintStyle: textTheme.bodyMedium,
     helperStyle: textTheme.bodySmall,
     errorStyle: textTheme.bodySmall,
     counterStyle: textTheme.bodySmall,
@@ -114,7 +115,7 @@ class AppTheme {
           minimumSize: const Size.fromHeight(48),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: text.titleMedium,
+          textStyle: text.labelLarge,
           elevation: 0,
         ),
       ),
@@ -125,7 +126,7 @@ class AppTheme {
           minimumSize: const Size.fromHeight(48),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: text.titleMedium,
+          textStyle: text.labelLarge,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -253,7 +254,7 @@ class AppTheme {
           minimumSize: const Size.fromHeight(48),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: text.titleMedium,
+          textStyle: text.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -263,7 +264,7 @@ class AppTheme {
           minimumSize: const Size.fromHeight(48),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: text.titleMedium,
+          textStyle: text.labelLarge,
         ),
       ),
       cardTheme: CardThemeData(
