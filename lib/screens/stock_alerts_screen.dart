@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
@@ -66,14 +67,14 @@ class _StockAlertsScreenState extends State<StockAlertsScreen> {
     for (final s in appState.me?.shops ?? const <Shop>[]) {
       if (s.id == widget.shopId) return titleCase(s.name);
     }
-    return 'All shops';
+    return tr('All shops');
   }
 
   @override
   Widget build(BuildContext context) {
     final several = (appState.me?.shops.length ?? 0) > 1;
     return Scaffold(
-      appBar: AppBar(title: const Text('Stock alerts')),
+      appBar: AppBar(title: Text(tr('Stock alerts'))),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -88,9 +89,9 @@ class _StockAlertsScreenState extends State<StockAlertsScreen> {
                   const SizedBox(height: 4),
                 ],
                 ChipRow<String>(
-                  options: const [
-                    ('low_stock', 'Low on stock'),
-                    ('out_of_stock', 'Out of stock'),
+                  options: [
+                    ('low_stock', tr('Low on stock')),
+                    ('out_of_stock', tr('Finished')),
                   ],
                   selected: _status,
                   onSelected: (v) {
@@ -113,8 +114,8 @@ class _StockAlertsScreenState extends State<StockAlertsScreen> {
     if (_items.isEmpty) {
       return EmptyView(
         _status == 'low_stock'
-            ? 'Nothing is low on stock.'
-            : 'Nothing is out of stock.',
+            ? tr('Nothing is low on stock.')
+            : tr('Nothing is out of stock.'),
         icon: Icons.inventory_2_outlined,
       );
     }
@@ -137,7 +138,7 @@ class _StockAlertsScreenState extends State<StockAlertsScreen> {
               title: Text(p.name),
               subtitle: Text([
                 if (p.reorderLevel > 0)
-                  'Reorder at ${qtyText(p.reorderLevel)} ${p.unit}',
+                  '${tr('Reorder at')} ${qtyText(p.reorderLevel)} ${p.unit}',
                 if (widget.shopId == null && p.stockByShop.length > 1)
                   for (final s in p.stockByShop)
                     '${titleCase(s.shopName)}: ${qtyText(s.qty)}',

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 
 /// Sales of one bar: a day, or seven days in a long period.
@@ -15,7 +16,7 @@ class DayBar {
 
   String get label {
     final a = fmtApiDate(apiDate(from)), b = fmtApiDate(apiDate(to));
-    return a == b ? a : '$a to $b';
+    return a == b ? a : '$a ${tr('to')} $b';
   }
 }
 
@@ -94,7 +95,7 @@ class _DayChartState extends State<DayChart> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          _picked == null && max > 0 ? 'Best: ${bar.label}' : bar.label,
+          _picked == null && max > 0 ? '${tr('Best')}: ${bar.label}' : bar.label,
           style: muted,
         ),
         Text(money(bar.amount), style: text.titleMedium?.tabular),

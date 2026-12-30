@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -60,11 +61,11 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
   Future<void> _save() async {
     final qty = _num(_qty);
     if (qty == null || qty < 0 || (_type != 'count' && qty == 0)) {
-      toast(context, 'Enter a quantity.');
+      toast(context, tr('Enter a quantity.'));
       return;
     }
     if (_type == 'transfer' && _toShopId == null) {
-      toast(context, 'Choose the shop to move the stock to.');
+      toast(context, tr('Choose the shop to move the stock to.'));
       return;
     }
 
@@ -107,7 +108,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Stock: ${p.name}',
+          '${tr('Stock')}: ${p.name}',
         ),
       ),
       body: ListView(
@@ -120,25 +121,25 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
             segments: [
               ButtonSegment(
                 value: 'restock',
-                label: const FittedBox(
+                label: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Restock'),
+                  child: Text(tr('Restock')),
                 ),
                 icon: narrow ? null : const Icon(Icons.add_shopping_cart_rounded),
               ),
               ButtonSegment(
                 value: 'count',
-                label: const FittedBox(
+                label: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Count'),
+                  child: Text(tr('Count')),
                 ),
                 icon: narrow ? null : const Icon(Icons.pin_outlined),
               ),
               ButtonSegment(
                 value: 'transfer',
-                label: const FittedBox(
+                label: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Transfer'),
+                  child: Text(tr('Transfer')),
                 ),
                 icon: narrow ? null : const Icon(Icons.swap_horiz_rounded),
                 enabled: canTransfer,
@@ -165,10 +166,10 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                 Expanded(
                   child: Text(
                     switch (_type) {
-                      'restock' => 'Goods came in: add them to the stock.',
+                      'restock' => tr('Goods came in: add them to the stock.'),
                       'count' =>
-                        'Stock take: type the real number on the shelf.',
-                      _ => 'Move stock from one shop to another.',
+                        tr('Stock take: type the real number on the shelf.'),
+                      _ => tr('Move stock from one shop to another.'),
                     },
                     style: theme.textTheme.bodyMedium,
                   ),
@@ -183,7 +184,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
               value: _shopId,
               decoration: InputDecoration(
-                labelText: _type == 'transfer' ? 'From shop' : 'Shop',
+                labelText: _type == 'transfer' ? tr('From shop') : tr('Shop'),
                 prefixIcon: const Icon(Icons.storefront_rounded),
               ),
               items: [
@@ -211,9 +212,9 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
               isExpanded: true,
               style: Theme.of(context).textTheme.bodyMedium,
               value: _toShopId,
-              decoration: const InputDecoration(
-                labelText: 'To shop',
-                prefixIcon: Icon(Icons.output_rounded),
+              decoration: InputDecoration(
+                labelText: tr('To shop'),
+                prefixIcon: const Icon(Icons.output_rounded),
               ),
               items: [
                 for (final s in _shops.where((s) => s.id != _shopId))
@@ -239,8 +240,8 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
             keyboardType: number,
             decoration: InputDecoration(
               labelText: _type == 'count'
-                  ? 'Quantity on shelf (${p.unit})'
-                  : 'Quantity (${p.unit})',
+                  ? '${tr('Quantity on shelf')} (${p.unit})'
+                  : '${tr('Quantity')} (${p.unit})',
               suffixText: p.unit,
               prefixIcon: const Icon(Icons.numbers_rounded),
             ),
@@ -253,12 +254,12 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                 controller: _unitCost,
                 keyboardType: number,
                 decoration: InputDecoration(
-                  labelText: 'Cost per ${p.unit} (optional)',
+                  labelText: trf('Cost per {unit} (optional)', {'unit': p.unit}),
                   prefixText: 'TZS ',
                   prefixIcon: const Icon(Icons.shopping_bag_outlined),
                   helperText: p.buyingPrice == null
                       ? null
-                      : 'Defaults to ${money(p.buyingPrice!)}',
+                      : trf('Defaults to {price}', {'price': money(p.buyingPrice!)}),
                 ),
               ),
               const SizedBox(height: 8),
@@ -267,7 +268,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                 color: theme.colorScheme.surfaceContainerLow,
                 child: SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                  title: const Text('Make this the new buying price'),
+                  title: Text(tr('Make this the new buying price')),
                   value: _updateBuying,
                   onChanged: (v) {
                     HapticFeedback.selectionClick();
@@ -281,10 +282,10 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
           TextField(
             style: Theme.of(context).textTheme.bodyMedium,
             controller: _note,
-            decoration: const InputDecoration(
-              labelText: 'Note (optional)',
-              hintText: 'For example Invoice 5521',
-              prefixIcon: Icon(Icons.note_outlined),
+            decoration: InputDecoration(
+              labelText: tr('Note (optional)'),
+              hintText: tr('For example Invoice 5521'),
+              prefixIcon: const Icon(Icons.note_outlined),
             ),
           ),
         ],
@@ -313,7 +314,7 @@ class _StockChangeScreenState extends State<StockChangeScreen> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Save Stock Change'),
+                : Text(tr('Save Stock Change')),
           ),
         ),
       ),

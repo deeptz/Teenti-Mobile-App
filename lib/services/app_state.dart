@@ -341,12 +341,17 @@ class AppState extends ChangeNotifier {
   /// What the customer pays for the cart. The till shows it right away; the
   /// amount that counts is the server's quote on the payment sheet.
   double get cartTotal {
+    final added = me?.business.pricesIncludeVat == false;
+    return cart.fold(added ? cartVat : 0.0, (sum, l) => sum + l.total);
+  }
+
+  /// The VAT inside [cartTotal]: 0 when the business is not VAT-registered.
+  double get cartVat {
     final b = me?.business;
-    final addVat = b != null && b.vatRegistered && !b.pricesIncludeVat;
-    return cart.fold(0, (sum, l) {
-      final vat = addVat && !l.product.vatExempt ? b.vatRate / 100 : 0.0;
-      return sum + l.total * (1 + vat);
-    });
+    if (b == null || !b.vatRegistered) return 0;
+    final part = b.vatRate / (b.pricesIncludeVat ? 100 + b.vatRate : 100);
+    return cart.fold(
+        0, (sum, l) => l.product.vatExempt ? sum : sum + l.total * part);
   }
 
   void removeLine(CartLine line) {

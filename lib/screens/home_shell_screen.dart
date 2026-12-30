@@ -141,7 +141,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: KeyedSubtree(
-                    key: ValueKey(d.label),
+                    // The pages are const: only a new key shows them in a newly
+                    // chosen language.
+                    key: ValueKey((d.label, appState.language)),
                     child: d.page,
                   ),
                 ),

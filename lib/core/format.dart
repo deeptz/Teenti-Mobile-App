@@ -25,6 +25,13 @@ const _monthsEn = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
+
+/// "30 Dec 2026, 17:28" in Tanzania time, as on the receipt on teenti.com.
+String fmtReceiptDate(DateTime t) {
+  final d = toTz(t);
+  return '${d.day} ${_monthsEn[d.month - 1]} ${d.year}, '
+      '${_two(d.hour)}:${_two(d.minute)}';
+}
 const _monthsSw = [
   'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', //
   'Jul', 'Ago', 'Sep', 'Okt', 'Nov', 'Des',
@@ -61,15 +68,11 @@ String groupedInt(num v) {
 /// On-screen money: "TZS 3,200", rounded to whole shillings.
 String money(num v) => 'TZS ${groupedInt(v)}';
 
-/// Receipt money: "3,200" for whole numbers, "2,711.86" when there are cents.
+/// Receipt money, always with cents: "3,200.00".
 String moneyExact(num v) {
-  final r = (v * 100).round() / 100;
-  if (r == r.roundToDouble()) return groupedInt(r);
-  final neg = r < 0;
-  final a = r.abs();
-  final whole = a.floor();
-  final cents = ((a - whole) * 100).round().toString().padLeft(2, '0');
-  return '${neg ? '-' : ''}${groupedInt(whole)}.$cents';
+  final cents = (v.abs() * 100).round();
+  return '${v < 0 && cents > 0 ? '-' : ''}${groupedInt(cents ~/ 100)}'
+      '.${_two(cents % 100)}';
 }
 
 /// Quantities can have decimals: 2 -> "2", 0.5 -> "0.5"

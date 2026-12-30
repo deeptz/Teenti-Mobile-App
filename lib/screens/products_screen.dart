@@ -1,19 +1,26 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
+import '../core/links.dart';
+import '../core/reorder_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
 import 'product_detail_screen.dart';
 import 'product_form_screen.dart';
+import 'stock_change_screen.dart';
 
-/// Product list with stock for the current shop (GET /products), the
-/// "Needs restocking" list (GET /stock/low) and add / edit for people who may.
+enum _Show { all, low, out }
+
+/// Product list with stock for the current shop, with restock one tap away and
+/// add / edit for people who may.
+///
+/// GET /products gives the whole catalogue at once, so searching and filtering
+/// happen here, without asking the server again.
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
 
@@ -23,15 +30,19 @@ class ProductsScreen extends StatefulWidget {
 
 class _ProductsScreenState extends State<ProductsScreen> {
   final _search = TextEditingController();
-  // '' = all, in_stock, low_stock, out_of_stock, or 'restock' (GET /stock/low)
-  String _status = '';
+  _Show _show = _Show.all;
   bool _archived = false;
   int? _loadedShop;
-  Timer? _debounce;
 
-  List<Product> _items = [];
+  /// Null until the products of the current shop have been loaded.
+  List<Product>? _items;
   bool _loading = true;
+  bool _opening = false;
   String? _error;
+
+  /// Only the answer to the last question counts, also when an earlier one
+  /// arrives later.
+  int _request = 0;
 
   @override
   void initState() {
@@ -43,7 +54,6 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   void dispose() {
     appState.removeListener(_shopMayHaveChanged);
-    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -53,45 +63,60 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _load() async {
-    final shop = appState.currentShop;
-    _loadedShop = shop?.id; // set now so the shop listener doesn't reload again
+    final request = ++_request;
+    final shop = appState.currentShop?.id;
     setState(() {
+      if (shop != _loadedShop) _items = null; // not another shop's stock
+      _loadedShop = shop; // set now so the shop listener doesn't reload again
       _loading = true;
       _error = null;
     });
     try {
-      final List<Product> list;
-      if (_status == 'restock') {
-        list = await api.lowStock(shopId: shop?.id);
-      } else {
-        list = await api.products(
-          shopId: shop?.id,
-          q: _search.text.trim(),
-          status: _status,
-          includeArchived: _archived,
-        );
-      }
-      if (!mounted) return;
-      setState(() => _items = list);
+      final list =
+          await api.products(shopId: shop, includeArchived: _archived);
+      if (mounted && request == _request) setState(() => _items = list);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted || request != _request) return;
+      if (_items == null) {
+        setState(() => _error = e.message);
+      } else {
+        toast(context, e.message); // keep the list that is there
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
-  void _searchChanged(String _) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), _load);
+  void _reload() {
+    _load();
+    appState.loadProducts(); // keep the till in step
   }
 
   Future<void> _openDetail(Product p) async {
     HapticFeedback.selectionClick();
     await Navigator.of(context).push<void>(MaterialPageRoute<void>(
         builder: (_) => ProductDetailScreen(productId: p.id)));
-    if (mounted) {
-      _load();
-      appState.loadProducts(); // keep the till in step
+    if (mounted) _reload();
+  }
+
+  /// Straight to the stock form, without the product page in between.
+  Future<void> _changeStock(Product p) async {
+    if (_opening) return; // a second tap would open it twice
+    HapticFeedback.selectionClick();
+    setState(() => _opening = true);
+    try {
+      // The form shows the stock of every shop: only this answer has it.
+      final full = await api.product(p.id);
+      if (!mounted) return;
+      setState(() => _opening = false);
+      final saved = await Navigator.of(context).push<bool>(
+          MaterialPageRoute<bool>(
+              builder: (_) => StockChangeScreen(product: full)));
+      if (saved == true && mounted) _load(); // the form reloads the till
+    } catch (e) {
+      if (mounted) toast(context, errorText(e));
+    } finally {
+      if (mounted && _opening) setState(() => _opening = false);
     }
   }
 
@@ -99,191 +124,246 @@ class _ProductsScreenState extends State<ProductsScreen> {
     HapticFeedback.lightImpact();
     final saved = await Navigator.of(context).push<bool>(
         MaterialPageRoute<bool>(builder: (_) => const ProductFormScreen()));
-    if (saved == true && mounted) {
-      _load();
-      appState.loadProducts();
-    }
+    if (saved == true && mounted) _reload();
+  }
+
+  /// Opens WhatsApp with the products on the screen as a message. The person
+  /// chooses there who gets it, and can still change the text.
+  Future<void> _sendList(List<Product> products) async {
+    HapticFeedback.lightImpact();
+    final text =
+        buildReorderList(products, shopName: appState.currentShop?.name);
+    final opened =
+        await openUrl('https://wa.me/?text=${Uri.encodeComponent(text)}');
+    if (!opened && mounted) toast(context, tr('Could not open WhatsApp.'));
+  }
+
+  static bool _isOut(Product p) => !p.archived && p.outOfStock;
+  static bool _isLow(Product p) => !p.archived && !p.outOfStock && p.lowStock;
+
+  List<Product> get _shown {
+    final q = _search.text.trim().toLowerCase();
+    return [
+      for (final p in _items ?? const <Product>[])
+        if (switch (_show) {
+              _Show.all => true,
+              _Show.low => _isLow(p),
+              _Show.out => _isOut(p),
+            } &&
+            (q.isEmpty ||
+                p.name.toLowerCase().contains(q) ||
+                (p.sku ?? '').toLowerCase().contains(q) ||
+                (p.category?.name ?? '').toLowerCase().contains(q)))
+          p,
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final canEdit = appState.can('products.edit');
+    final items = _items;
+    // How many there are, on the button itself.
+    String label(String text, bool Function(Product) test) => items == null
+        ? tr(text)
+        : '${tr(text)} (${items.where(test).length})';
+
     return Scaffold(
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               onPressed: _add,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Add product'),
+              label: Text(tr('Add product')),
             )
           : null,
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-            child: Column(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: TextField(
+              style: theme.textTheme.bodyMedium,
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                hintText: tr('Search name or SKU'),
+                prefixIcon: const Icon(Icons.search_rounded),
+                isDense: true,
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: tr('Clear'),
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () => setState(_search.clear),
+                      ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, canEdit ? 8 : 16, 0),
+            child: Row(
               children: [
-                TextField(
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  controller: _search,
-                  onChanged: _searchChanged,
-                  enabled: _status != 'restock',
-                  decoration: InputDecoration(
-                    hintText: 'Search name or SKU',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    isDense: true,
-                    suffixIcon: _search.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded),
-                            onPressed: () {
-                              _search.clear();
-                              _load();
-                            },
-                          )
-                        : null,
+                Expanded(
+                  child: ChipRow<_Show>(
+                    options: [
+                      (_Show.all, label('All', (_) => true)),
+                      (_Show.low, label('Low', _isLow)),
+                      (_Show.out, label('Out', _isOut)),
+                    ],
+                    selected: _show,
+                    onSelected: (v) => setState(() => _show = v),
                   ),
                 ),
-                const SizedBox(height: 8),
-                ChipRow<String>(
-                  options: const [
-                    ('', 'All'),
-                    ('in_stock', 'In stock'),
-                    ('low_stock', 'Low'),
-                    ('out_of_stock', 'Out'),
-                    ('restock', 'Needs restocking'),
-                  ],
-                  selected: _status,
-                  onSelected: (v) {
-                    _status = v;
-                    _load();
-                  },
-                ),
-                if (canEdit && _status != 'restock')
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(
-                          value: _archived,
-                          onChanged: (v) {
-                            HapticFeedback.selectionClick();
-                            _archived = v;
-                            _load();
-                          },
-                        ),
-                        const Text('Show archived'),
-                      ],
-                    ),
-                  ),
+                if (canEdit) _archivedFilter(theme),
               ],
             ),
           ),
-          Expanded(child: _body(context)),
+          // Always the same height, so nothing jumps while loading.
+          SizedBox(
+            height: 2,
+            child: _opening || _loading && items != null
+                ? const LinearProgressIndicator()
+                : null,
+          ),
+          Expanded(child: _body(theme)),
         ],
       ),
     );
   }
 
-  Widget _body(BuildContext context) {
-    if (_loading) return const Spinner();
+  /// Rarely needed, so behind an icon. It is colored while they are shown.
+  Widget _archivedFilter(ThemeData theme) => PopupMenuButton<bool>(
+        tooltip: tr('Show archived'),
+        position: PopupMenuPosition.under,
+        icon: Icon(
+          Icons.filter_list_rounded,
+          color: _archived ? theme.colorScheme.primary : null,
+        ),
+        onSelected: (v) {
+          HapticFeedback.selectionClick();
+          _archived = v;
+          _load();
+        },
+        itemBuilder: (_) => [
+          CheckedPopupMenuItem(
+            value: !_archived,
+            checked: _archived,
+            child:
+                Text(tr('Show archived'), style: theme.textTheme.bodyMedium),
+          ),
+        ],
+      );
+
+  Widget _body(ThemeData theme) {
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
-    if (_items.isEmpty) {
-      return const EmptyView(
-        'No products found.',
+    if (_items == null) return const Spinner();
+    final shown = _shown;
+    if (shown.isEmpty) {
+      return EmptyView(
+        _search.text.trim().isNotEmpty
+            ? tr('No products found.')
+            : switch (_show) {
+                _Show.all => tr('No products yet.'),
+                _Show.low => tr('Nothing is low on stock.'),
+                _Show.out => tr('Nothing is out of stock.'),
+              },
         icon: Icons.inventory_2_outlined,
       );
     }
 
-    final scheme = Theme.of(context).colorScheme;
+    final canStock = appState.can('stock.edit');
+    // Only the rows near the screen are built.
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 88, top: 4),
-        itemCount: _items.length,
-        itemBuilder: (_, i) {
-          final p = _items[i];
-          final color = p.outOfStock
-              ? scheme.error
-              : p.lowStock
-                  ? Colors.orange.shade800
-                  : null;
-          final details = [
-            if ((p.sku ?? '').isNotEmpty) p.sku!,
-            if (p.category != null) p.category!.name,
-            'Sell ${money(p.sellingPrice)}',
-            if (appState.can('costs.view') && p.buyingPrice != null)
-              'Buy ${money(p.buyingPrice!)}',
-          ].join(' · ');
-
-          return Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Hero(
-                tag: 'product-icon-${p.id}',
-                child: CircleAvatar(
-                  backgroundColor:
-                      (color ?? scheme.primary).withValues(alpha: 0.12),
-                  child: Icon(
-                    Icons.inventory_2_rounded,
-                    color: color ?? scheme.primary,
-                    size: 22,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (_show != _Show.all)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: theme.colorScheme.surface,
                   ),
+                  onPressed: () => _sendList(shown),
+                  icon: const Icon(Icons.send_rounded, size: 20),
+                  label: Text(tr('Send this list on WhatsApp')),
                 ),
               ),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      p.name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (p.archived) ...[
-                    const SizedBox(width: 8),
-                    const Pill('Archived'),
-                  ],
-                ],
-              ),
-              subtitle: Text(
-                details,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              // Shrinks to fit the row with large system text.
-              trailing: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        p.outOfStock ? 'Out' : '${qtyText(p.stock)} ${p.unit}',
-                        style: Theme.of(context).textTheme.titleSmall?.tabular.copyWith(
-                          color: color,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        size: 18,
-                        color: Colors.grey,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              onTap: () => _openDetail(p),
             ),
-          );
-        },
+          SliverPadding(
+            // Room below for the Add product button.
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            sliver: SliverList.separated(
+              itemCount: shown.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (_, i) => Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias, // the tap effect stays inside
+                child: _row(theme, shown[i], canStock),
+              ),
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _row(ThemeData theme, Product p, bool canStock) {
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final color = p.archived
+        ? scheme.onSurfaceVariant
+        : p.outOfStock
+            ? scheme.error
+            : p.lowStock
+                ? (dark ? Colors.orange.shade300 : Colors.orange.shade800)
+                : null;
+
+    return ListTile(
+      contentPadding: EdgeInsets.only(left: 16, right: canStock ? 4 : 16),
+      title: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(p.name),
+          if (p.archived) Pill(tr('Archived')),
+        ],
+      ),
+      subtitle: Text([
+        money(p.sellingPrice),
+        if (p.category != null) p.category!.name,
+        if (_isLow(p) && p.reorderLevel > 0)
+          '${tr('Reorder at')} ${qtyText(p.reorderLevel)}',
+      ].join(' · ')),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Shrinks to fit the row with large system text.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.28,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                p.outOfStock ? tr('Out') : '${qtyText(p.stock)} ${p.unit}',
+                style:
+                    theme.textTheme.titleSmall?.tabular.copyWith(color: color),
+              ),
+            ),
+          ),
+          if (canStock)
+            IconButton(
+              tooltip: tr('Restock, count or transfer'),
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              color: scheme.primary,
+              onPressed: p.archived ? null : () => _changeStock(p),
+            ),
+        ],
+      ),
+      onTap: () => _openDetail(p),
     );
   }
 }

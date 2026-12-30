@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/format.dart';
 import '../core/links.dart';
+import '../core/receipt_content.dart';
 import '../core/receipt_printer.dart';
-import '../core/receipt_text.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
@@ -41,80 +40,33 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     HapticFeedback.lightImpact();
     try {
       await ReceiptPrinter.print(
-          buildReceiptText(_sale, paymentLabel: _paymentLabel));
+          ReceiptContent(_sale, paymentLabel: _paymentLabel));
       unawaited(_tell('print'));
     } catch (_) {
       if (mounted) toast(context, 'Could not open the printer. Try again.');
     }
   }
 
-  Future<void> _whatsApp() async {
+  /// Opens the phone's own share menu with the receipt as a PDF file.
+  ///
+  /// Not reported with [_tell]: the server only knows "print" and "whatsapp",
+  /// and the phone doesn't say which app was chosen.
+  Future<void> _share() async {
     HapticFeedback.lightImpact();
-    final controller = TextEditingController(text: _sale.customer.phone ?? '');
-    final number = await showAppBottomSheet<String>(
-      context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Send by WhatsApp',
-              style: Theme.of(ctx).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              style: Theme.of(context).textTheme.bodyMedium,
-              controller: controller,
-              keyboardType: TextInputType.phone,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: "Customer's phone number",
-                hintText: '0712 345 678',
-                prefixIcon: Icon(Icons.phone_rounded),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.send_rounded),
-                    label: const Text('Open WhatsApp'),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.pop(ctx, controller.text);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    if (number == null || digitsOnly(number).isEmpty) return;
-
-    final url = 'https://wa.me/${toInternational(number)}'
-        '?text=${Uri.encodeComponent(buildWhatsAppMessage(_sale))}';
-    final opened = await openUrl(url);
-    if (!mounted) return;
-    if (opened) {
-      unawaited(_tell('whatsapp'));
-    } else {
-      toast(context, 'Could not open WhatsApp.');
+    setState(() => _busy = true); // a second tap would open the menu twice
+    try {
+      await ReceiptPrinter.share(
+        ReceiptContent(_sale, paymentLabel: _paymentLabel),
+        fileName: 'Teenti_Receipt_${_sale.receiptNo}.pdf',
+      );
+    } catch (_) {
+      if (mounted) toast(context, 'Could not share the receipt. Try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  /// Tells Teenti the receipt was printed / sent (for the owner's activity log).
+  /// Tells Teenti the receipt was printed (for the owner's activity log).
   Future<void> _tell(String channel) async {
     try {
       await api.markShared(_sale.id, channel);
@@ -219,29 +171,57 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final s = _sale;
     final b = s.business;
     final bold = theme.textTheme.titleMedium;
-    final hasExempt = b.vatRegistered && s.items.any((i) => i.vatExempt);
+    // The printed receipt is made from the same content.
+    final r = ReceiptContent(s, paymentLabel: _paymentLabel);
 
-    Widget row(String a, String c, {TextStyle? style}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // The fonts and sizes of the receipt on teenti.com.
+    final body = theme.textTheme.bodySmall
+        ?.copyWith(fontFamily: 'GeistMono', height: 1.6);
+    final header =
+        theme.textTheme.labelMedium?.copyWith(fontFamily: 'GeistMono');
+    final total = theme.textTheme.titleSmall?.tabular
+        .copyWith(fontFamily: 'Geist');
+
+    Widget center(String text, TextStyle? style) =>
+        Text(text, textAlign: TextAlign.center, style: style);
+
+    // The value ends at the right edge, also when it needs more lines. The
+    // label only wraps with very large system text.
+    Widget row(String label, String value) => LayoutBuilder(
+          builder: (_, box) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(a, style: style)),
-              const SizedBox(width: 8),
-              Text(
-                c,
-                style: (style ?? theme.textTheme.bodyMedium)?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.55),
+                child: Text(label, style: body),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(value, textAlign: TextAlign.end, style: body),
               ),
             ],
           ),
         );
 
-    final shopLine = [
-      if (s.shop != null) titleCase(s.shop!.name),
-      if ((s.shop?.location ?? '').isNotEmpty) s.shop!.location!,
-    ].join(' · ');
+    // The amount stays on one line; a long name goes on to the next line.
+    Widget amountRow(String label, String amount, TextStyle? style) =>
+        LayoutBuilder(
+          builder: (_, box) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: Text(label, style: style)),
+              const SizedBox(width: 12),
+              // Shrinks to fit with very large system text.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.65),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(amount, style: style),
+                ),
+              ),
+            ],
+          ),
+        );
 
     return PopScope(
       canPop: false,
@@ -295,116 +275,51 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          titleCase(b.name),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleLarge,
+                        center(
+                          r.business,
+                          theme.textTheme.titleMedium
+                              ?.copyWith(fontFamily: 'Geist'),
                         ),
-                        if (shopLine.isNotEmpty)
+                        if (r.shop.isNotEmpty) center(r.shop, body),
+                        // Always there, also when the business has no TIN yet.
+                        for (final line in r.tax) center(line, body),
+                        const SizedBox(height: 8),
+                        center(
+                          ReceiptContent.title,
+                          theme.textTheme.titleSmall?.copyWith(
+                            fontFamily: 'Geist',
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        const DashedLine(),
+                        for (final (label, value) in r.details)
+                          row(label, value),
+                        const DashedLine(),
+                        amountRow(ReceiptContent.itemLabel,
+                            ReceiptContent.amountLabel, header),
+                        for (final i in r.items) ...[
+                          const SizedBox(height: 4),
+                          amountRow(i.name, i.total, body),
                           Text(
-                            shopLine,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
+                            i.details,
+                            style: body?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                        // Always there, also when the business has no TIN yet.
-                        for (final line in taxLines(b))
-                          Text(
-                            line,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelMedium,
-                          ),
-                        const Divider(height: 28),
-                        Text('Receipt Details', style: bold),
-                        const SizedBox(height: 4),
-                        row('Receipt no.', s.receiptNo),
-                        row('Date and time', fmtDateTime(s.createdAt)),
-                        if ((s.seller ?? '').isNotEmpty)
-                          row('Served by', s.seller!),
-                        if ((s.customer.name ?? '').isNotEmpty)
-                          row('Customer', s.customer.name!),
-                        const Divider(height: 28),
-                        for (final i in s.items)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                row(
-                                  '${i.name}${b.vatRegistered && i.vatExempt ? ' *' : ''}',
-                                  money(i.lineTotal),
-                                  style: theme.textTheme.titleSmall?.tabular,
-                                ),
-                                Text(
-                                  '${qtyText(i.qty)} ${i.unit} × ${money(i.unitPrice)}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures()
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        const Divider(height: 28),
-                        row(
-                          'TOTAL',
-                          money(s.total),
-                          style: theme.textTheme.titleMedium?.tabular,
-                        ),
-                        // What the total is made of; VAT is not added to it.
-                        if (b.vatRegistered) ...[
-                          const SizedBox(height: 4),
-                          row('VAT included (${qtyText(s.vatRate)}%)',
-                              money(s.vatTotal)),
-                          row('Amount without VAT', money(s.subtotal)),
                         ],
-                        if (hasExempt) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            '* VAT-exempt item',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ],
-                        const Divider(height: 28),
-                        row('Paid by', _paymentLabel),
-                        if (s.amountPaid != null)
-                          row('Amount paid', money(s.amountPaid!)),
-                        if (s.change != null) row('Change', money(s.change!)),
-                        if ((s.note ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            'Note: ${s.note}',
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ],
-                        if ((b.receiptFooter ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            b.receiptFooter!,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        ],
+                        const DashedLine(),
+                        amountRow(ReceiptContent.totalLabel, r.total, total),
+                        for (final (label, value) in r.vat) row(label, value),
+                        for (final (label, value) in r.payment)
+                          row(label, value),
+                        if (r.hasExempt)
+                          Text(ReceiptContent.exemptNote, style: body),
+                        if (r.note != null) Text(r.note!, style: body),
+                        const DashedLine(),
+                        center(r.footer, body),
                       ],
                     ),
                   ),
-                  if (appState.can('costs.view') && s.profit != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                        'Profit on this sale: ${money(s.profit!)}',
-                        style: theme.textTheme.labelMedium?.tabular.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -438,9 +353,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton.tonalIcon(
-                        icon: const Icon(Icons.send_rounded),
-                        label: const Text('WhatsApp'),
-                        onPressed: _busy ? null : _whatsApp,
+                        icon: const Icon(Icons.share_rounded),
+                        label: const Text('Share'),
+                        onPressed: _busy ? null : _share,
                       ),
                     ),
                   ],

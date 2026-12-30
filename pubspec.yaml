@@ -31,6 +31,18 @@ flutter:
   uses-material-design: true
   assets:
     - Assets/networks/
+    - Assets/fonts/
+  # The fonts of the receipt on teenti.com.
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: Assets/fonts/Geist-Bold.ttf
+          weight: 700
+    - family: GeistMono
+      fonts:
+        - asset: Assets/fonts/GeistMono-Regular.ttf
+        - asset: Assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600
 
 flutter_native_splash:
   color: "#D84D1F"

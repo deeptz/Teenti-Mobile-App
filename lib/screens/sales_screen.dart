@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
@@ -29,6 +32,14 @@ class _SalesScreenState extends State<SalesScreen> {
   String? _next;
   bool _loading = true;
   bool _loadingMore = false;
+  bool _moreFailed = false;
+  bool _opening = false;
+  bool _loadedOnce = false;
+  Timer? _debounce;
+
+  /// Only the answer to the last question counts, also when an earlier one
+  /// arrives later.
+  int _request = 0;
   String? _error;
 
   @override
@@ -39,6 +50,7 @@ class _SalesScreenState extends State<SalesScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -53,13 +65,13 @@ class _SalesScreenState extends State<SalesScreen> {
   String? get _to => _days == 0 ? null : apiDate(tzNow());
 
   Future<void> _load({bool more = false}) async {
+    _debounce?.cancel();
+    final request = ++_request;
     setState(() {
-      if (more) {
-        _loadingMore = true;
-      } else {
-        _loading = true;
-        _error = null;
-      }
+      _loadingMore = more;
+      _loading = !more;
+      _moreFailed = false;
+      if (!more) _error = null;
     });
     try {
       final page = await api.sales(
@@ -71,19 +83,24 @@ class _SalesScreenState extends State<SalesScreen> {
         status: _status,
         before: more ? _next : null,
       );
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
-        if (more) {
-          _items = [..._items, ...page.items];
-        } else {
-          _items = page.items;
-        }
-        _next = page.nextBefore;
+        _items = more ? [..._items, ...page.items] : page.items;
+        // An empty page is the end, whatever the server says.
+        _next = page.items.isEmpty ? null : page.nextBefore;
+        _loadedOnce = true;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted || request != _request) return;
+      if (more) {
+        // Keep the sales that are there, and offer to try again.
+        setState(() => _moreFailed = true);
+        toast(context, e.message);
+      } else {
+        setState(() => _error = e.message);
+      }
     } finally {
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() {
           _loading = false;
           _loadingMore = false;
@@ -92,233 +109,270 @@ class _SalesScreenState extends State<SalesScreen> {
     }
   }
 
+  /// The end of the list came near the screen.
+  void _reachedEnd() {
+    if (!mounted || _next == null) return;
+    if (_loading || _loadingMore || _moreFailed) return;
+    _load(more: true);
+  }
+
+  void _searchChanged(String _) {
+    setState(() {}); // shows or hides the clear button
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), _load);
+  }
+
   Future<void> _open(SaleSummary s) async {
+    if (_opening) return; // a second tap would open the receipt twice
     HapticFeedback.selectionClick();
+    setState(() => _opening = true);
     try {
       final sale = await api.sale(s.id);
       if (!mounted) return;
+      setState(() => _opening = false);
       final changed = await Navigator.of(context).push<bool>(
           MaterialPageRoute<bool>(builder: (_) => ReceiptScreen(sale: sale)));
       if (changed == true && mounted) _load();
     } catch (e) {
       if (mounted) toast(context, errorText(e));
+    } finally {
+      if (mounted && _opening) setState(() => _opening = false);
     }
-  }
-
-  String _dateGroupKey(DateTime date) {
-    final now = tzNow();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(date.year, date.month, date.day);
-    final diff = today.difference(target).inDays;
-
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return fmtDate(date);
   }
 
   @override
   Widget build(BuildContext context) {
     final me = appState.me!;
-    final shops = me.shops;
+    final theme = Theme.of(context);
 
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-          child: Column(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: TextField(
+            style: theme.textTheme.bodyMedium,
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onChanged: _searchChanged,
+            onSubmitted: (_) => _load(),
+            decoration: InputDecoration(
+              hintText: tr('Receipt no, customer, phone or TIN'),
+              prefixIcon: const Icon(Icons.search_rounded),
+              isDense: true,
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: tr('Clear'),
+                      icon: const Icon(Icons.clear_rounded),
+                      onPressed: () {
+                        _search.clear();
+                        _load();
+                      },
+                    ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+          child: Row(
             children: [
-              TextField(
-                style: Theme.of(context).textTheme.bodyMedium,
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _load(),
-                decoration: InputDecoration(
-                  hintText: 'Receipt no, customer, phone or TIN',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  isDense: true,
-                  suffixIcon: _search.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear_rounded),
-                          onPressed: () {
-                            _search.clear();
-                            _load();
-                          },
-                        )
-                      : IconButton(
-                          icon: const Icon(Icons.arrow_forward_rounded),
-                          onPressed: () => _load(),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ChipRow<int>(
-                options: const [
-                  (1, 'Today'),
-                  (7, '7 days'),
-                  (30, '30 days'),
-                  (0, 'All'),
-                ],
-                selected: _days,
-                onSelected: (v) {
-                  _days = v;
-                  _load();
-                },
-              ),
-              const SizedBox(height: 4),
-              ChipRow<String>(
-                options: const [
-                  ('', 'Any status'),
-                  ('completed', 'Completed'),
-                  ('voided', 'Voided'),
-                ],
-                selected: _status,
-                onSelected: (v) {
-                  _status = v;
-                  _load();
-                },
-              ),
-              if (shops.length > 1 && me.user.shopId == null)
-                ShopPicker(
-                  shops: shops,
-                  selected: _shopId,
+              Expanded(
+                child: ChipRow<int>(
+                  options: [
+                    (1, tr('Today')),
+                    (7, tr('7 days')),
+                    (30, tr('30 days')),
+                    (0, tr('All')),
+                  ],
+                  selected: _days,
                   onSelected: (v) {
-                    _shopId = v;
+                    _days = v;
                     _load();
                   },
                 ),
+              ),
+              _statusFilter(theme),
             ],
           ),
+        ),
+        if (me.shops.length > 1 && me.user.shopId == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ShopPicker(
+              shops: me.shops,
+              selected: _shopId,
+              onSelected: (v) {
+                _shopId = v;
+                _load();
+              },
+            ),
+          ),
+        // Always the same height, so nothing jumps while loading.
+        SizedBox(
+          height: 2,
+          child: _opening || _loading && _loadedOnce
+              ? const LinearProgressIndicator()
+              : null,
         ),
         Expanded(child: _body(context)),
       ],
     );
   }
 
+  /// Rarely changed, so an icon instead of a row of buttons. It is colored
+  /// while some sales are left out.
+  Widget _statusFilter(ThemeData theme) => PopupMenuButton<String>(
+        tooltip: tr('Status'),
+        position: PopupMenuPosition.under,
+        initialValue: _status,
+        icon: Icon(
+          Icons.filter_list_rounded,
+          color: _status.isEmpty ? null : theme.colorScheme.primary,
+        ),
+        onSelected: (v) {
+          HapticFeedback.selectionClick();
+          _status = v;
+          _load();
+        },
+        itemBuilder: (_) => [
+          for (final (value, label) in [
+            ('', tr('All sales')),
+            ('completed', tr('Completed only')),
+            ('voided', tr('Voided only')),
+          ])
+            PopupMenuItem(
+              value: value,
+              child: Text(label, style: theme.textTheme.bodyMedium),
+            ),
+        ],
+      );
+
   Widget _body(BuildContext context) {
-    if (_loading) return const Spinner();
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
+    if (!_loadedOnce) return const Spinner();
     if (_items.isEmpty) {
-      return const EmptyView(
-        'No sales found for this filter.',
+      return EmptyView(
+        tr('No sales found for this filter.'),
         icon: Icons.receipt_long_rounded,
       );
     }
 
-    final me = appState.me!;
     final theme = Theme.of(context);
-
-    // Group items by date section
-    final grouped = <String, List<SaleSummary>>{};
+    final days = <String, List<SaleSummary>>{};
     for (final s in _items) {
-      final key = _dateGroupKey(s.createdAt);
-      grouped.putIfAbsent(key, () => []).add(s);
+      days.putIfAbsent(dayLabel(s.createdAt), () => []).add(s);
     }
 
-    final listElements = <Widget>[];
-    grouped.forEach((dateHeader, sales) {
-      listElements.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
-          child: Text(
-            dateHeader.toUpperCase(),
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
-      );
-      for (final s in sales) {
-        final details = [
-          fmtDateTime(s.createdAt),
-          if ((s.shopName ?? '').isNotEmpty && me.shops.length > 1)
-            titleCase(s.shopName!),
-          me.paymentLabel(s.paymentMethod),
-          if ((s.customerName ?? '').isNotEmpty) s.customerName!,
-        ].join(' · ');
-
-        listElements.add(
-          Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              title: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(s.receiptNo),
-                  if (s.isVoided)
-                    Pill('VOIDED', color: theme.colorScheme.error),
-                ],
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  details,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              // Shrinks to fit the row with large system text.
-              trailing: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        money(s.total),
-                        style: theme.textTheme.titleSmall?.tabular.copyWith(
-                          decoration:
-                              s.isVoided ? TextDecoration.lineThrough : null,
-                          color: s.isVoided ? theme.colorScheme.error : null,
-                        ),
-                      ),
-                      if (appState.can('costs.view') && s.profit != null)
-                        Text(
-                          'Profit ${money(s.profit!)}',
-                          style: theme.textTheme.labelMedium?.tabular.copyWith(
-                            color: Colors.green.shade700,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              onTap: () => _open(s),
-            ),
-          ),
-        );
-      }
-    });
-
-    if (_next != null) {
-      listElements.add(
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: _loadingMore
-              ? const Center(child: CircularProgressIndicator())
-              : OutlinedButton.icon(
-                  onPressed: () => _load(more: true),
-                  icon: const Icon(Icons.arrow_downward_rounded),
-                  label: const Text('Load more sales'),
-                ),
-        ),
-      );
-    }
-
+    // Slivers, so only the sales near the screen are built.
     return RefreshIndicator(
-      onRefresh: () => _load(),
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
-        children: listElements,
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          for (final MapEntry(key: day, value: sales) in days.entries) ...[
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverToBoxAdapter(
+                child: DayHeader(
+                  day,
+                  // No total for only voided sales, nor for the last day while
+                  // it may go on in the sales that aren't loaded yet.
+                  total: _status == 'voided' ||
+                          _next != null && day == days.keys.last
+                      ? null
+                      : sales
+                          .where((s) => !s.isVoided)
+                          .fold<double>(0, (sum, s) => sum + s.total),
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: DecoratedSliver(
+                decoration: ShapeDecoration(
+                  color: theme.cardTheme.color ??
+                      theme.colorScheme.surfaceContainerLow,
+                  shape: theme.cardTheme.shape ??
+                      RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
+                ),
+                sliver: SliverList.separated(
+                  itemCount: sales.length,
+                  separatorBuilder: (_, _) => const RowDivider(),
+                  // Its own Material: the tap effect shows above the color.
+                  itemBuilder: (_, i) => Material(
+                    type: MaterialType.transparency,
+                    child: _row(theme, sales[i]),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          // Built only when it comes near the screen: that loads the next page.
+          SliverList.builder(
+            itemCount: _next == null ? 0 : 1,
+            itemBuilder: (_, _) {
+              WidgetsBinding.instance
+                  .addPostFrameCallback((_) => _reachedEnd());
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: _moreFailed
+                    ? OutlinedButton(
+                        onPressed: () => _load(more: true),
+                        child: Text(tr('Try again')),
+                      )
+                    : const Center(child: CircularProgressIndicator()),
+              );
+            },
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
       ),
+    );
+  }
+
+  Widget _row(ThemeData theme, SaleSummary s) {
+    final me = appState.me!;
+    final details = [
+      fmtDateTime(s.createdAt).substring(11), // the day is in the header
+      tr(me.paymentLabel(s.paymentMethod)),
+      if ((s.customerName ?? '').isNotEmpty) s.customerName!,
+      // Only while more than one shop is shown.
+      if ((s.shopName ?? '').isNotEmpty &&
+          me.shops.length > 1 &&
+          me.user.shopId == null &&
+          _shopId == null)
+        titleCase(s.shopName!),
+    ].join(' · ');
+
+    return ListTile(
+      title: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(s.receiptNo),
+          if (s.isVoided) Pill(tr('Voided'), color: theme.colorScheme.error),
+        ],
+      ),
+      subtitle: Text(details),
+      // Shrinks to fit the row with large system text.
+      trailing: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            money(s.total),
+            style: theme.textTheme.titleSmall?.tabular.copyWith(
+              decoration: s.isVoided ? TextDecoration.lineThrough : null,
+              color: s.isVoided ? theme.colorScheme.onSurfaceVariant : null,
+            ),
+          ),
+        ),
+      ),
+      onTap: () => _open(s),
     );
   }
 }
