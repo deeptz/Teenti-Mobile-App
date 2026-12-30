@@ -187,12 +187,6 @@ class ApiService {
   Future<Product> stockChange(Map<String, dynamic> body) async =>
       Product.fromJson(_obj(await client.post('/stock/changes', body: body)));
 
-  /// GET /stock/low
-  Future<List<Product>> lowStock({int? shopId}) async {
-    final r = await client.get('/stock/low', query: {'shop_id': shopId});
-    return _list(r).map(Product.fromJson).toList();
-  }
-
   // ------------------------------------------------------------ selling
 
   /// POST /sales/quote : checks the cart and returns the server's totals.

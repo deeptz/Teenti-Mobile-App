@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -30,7 +31,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<DayBar> _bars = const [];
 
   /// The period of the numbers on the screen, not of a choice still loading.
-  String _shownPeriod = '';
+  int _shownDays = 1;
   bool _allProducts = false;
 
   /// Only the answer to the last question counts, also when an earlier one
@@ -57,7 +58,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _load() async {
     final request = ++_request;
-    final period = _periodLabel;
+    final days = _days;
     setState(() {
       _loading = true;
       _error = null;
@@ -72,7 +73,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (!mounted || request != _request) return;
       setState(() {
         _data = d;
-        _shownPeriod = period;
+        _shownDays = days;
         _bars = dayBars({
           for (final r in jrows(d['daily'])) '${r['date']}': jnum(r['revenue']),
         });
@@ -95,7 +96,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
     if (r == null || !mounted) return;
     if (r.end.difference(r.start).inDays > 365) {
-      toast(context, 'Choose a period of up to 366 days.');
+      toast(context, tr('Choose a period of up to 366 days.'));
       return;
     }
     setState(() {
@@ -116,10 +117,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (mounted) _load(); // something may have been restocked
   }
 
-  String get _periodLabel => switch (_days) {
-        1 => 'today',
-        -1 => 'in this period',
-        _ => 'in the last $_days days',
+  String get _revenueLabel => switch (_shownDays) {
+        1 => tr('Revenue today'),
+        -1 => tr('Revenue in this period'),
+        _ => trf('Revenue in the last {n} days', {'n': _shownDays}),
       };
 
   @override
@@ -135,7 +136,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
             children: [
               Expanded(
                 child: ChipRow<int>(
-                  options: const [(1, 'Today'), (7, '7 days'), (30, '30 days')],
+                  options: [
+                    (1, tr('Today')),
+                    (7, tr('7 days')),
+                    (30, tr('30 days')),
+                  ],
                   selected: _days,
                   onSelected: (v) {
                     _days = v;
@@ -144,7 +149,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Choose dates',
+                tooltip: tr('Choose dates'),
                 icon: Icon(
                   Icons.date_range_rounded,
                   color: custom ? theme.colorScheme.primary : null,
@@ -160,7 +165,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                '${fmtApiDate(_from)} to ${fmtApiDate(_to)}',
+                '${fmtApiDate(_from)} ${tr('to')} ${fmtApiDate(_to)}',
                 style: theme.textTheme.titleSmall,
               ),
             ),
@@ -247,7 +252,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   String _sales(Map<String, dynamic> r) {
     final n = jnum(r['sales']).round();
-    return n == 1 ? '1 sale' : '$n sales';
+    return n == 1 ? tr('1 sale') : trf('{n} sales', {'n': n});
   }
 
   /// The server leaves cost and profit out for people without `costs.view`.
@@ -256,7 +261,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   String _profit(Map<String, dynamic> r) =>
       _canSeeCosts && jhas(r, 'profit')
-          ? ' · profit ${money(jnum(r['profit']))}'
+          ? ' · ${tr('profit')} ${money(jnum(r['profit']))}'
           : '';
 
   Widget _body(BuildContext context) {
@@ -301,18 +306,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 HeroStat(
-                  'Revenue $_shownPeriod',
+                  _revenueLabel,
                   money(revenue),
                   caption: _sales(totals),
                 ),
                 if (hasVat || hasCost || hasProfit) const SizedBox(height: 12),
                 if (hasVat) ...[
-                  _line('VAT', jnum(totals['vat'])),
-                  _line('Revenue without VAT', jnum(totals['net_revenue'])),
+                  _line(tr('VAT'), jnum(totals['vat'])),
+                  _line(tr('Revenue without VAT'), jnum(totals['net_revenue'])),
                 ],
-                if (hasCost) _line('Cost of goods', jnum(totals['cost'])),
+                if (hasCost) _line(tr('Cost of goods'), jnum(totals['cost'])),
                 if (hasProfit)
-                  _line('Profit', profit,
+                  _line(tr('Profit'), profit,
                       strong: true, color: profit >= 0 ? good : bad),
               ],
             ),
@@ -327,8 +332,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
               child: ListTile(
                 leading: const Icon(Icons.warning_amber_rounded),
                 title: Text([
-                  if (out > 0) '$out out of stock',
-                  if (low > 0) '$low low on stock',
+                  if (out > 0) trf('{n} out of stock', {'n': out}),
+                  if (low > 0) trf('{n} low on stock', {'n': low}),
                 ].join(' · ')),
                 trailing: canSeeStock
                     ? const Icon(Icons.chevron_right_rounded, size: 20)
@@ -341,51 +346,53 @@ class _ReportsScreenState extends State<ReportsScreen> {
           ],
           if (_bars.length > 1) ...[
             SectionTitle(
-                _bars.first.from == _bars.first.to ? 'Day by day' : 'Week by week'),
+                _bars.first.from == _bars.first.to ? tr('Day by day') : tr('Week by week')),
             _card(Padding(
               padding: const EdgeInsets.all(16),
               child: DayChart(bars: _bars),
             )),
           ],
           if (top.isNotEmpty) ...[
-            const SectionTitle('Best sellers'),
+            SectionTitle(tr('Best sellers')),
             _card(Column(
               children: [
-                for (final r in _allProducts ? top : top.take(5))
-                  _row(
-                    '${r['name']}',
-                    '${qtyText(jnum(r['qty']))} ${r['unit'] ?? ''}',
-                    jnum(r['revenue']),
-                  ),
+                ...RowDivider.between([
+                  for (final r in _allProducts ? top : top.take(5))
+                    _row(
+                      '${r['name']}',
+                      '${qtyText(jnum(r['qty']))} ${r['unit'] ?? ''}',
+                      jnum(r['revenue']),
+                    ),
+                ]),
                 if (top.length > 5)
                   TextButton(
                     onPressed: () =>
                         setState(() => _allProducts = !_allProducts),
                     child: Text(
-                        _allProducts ? 'Show fewer' : 'Show all ${top.length}'),
+                        _allProducts ? tr('Show fewer') : trf('Show all {n}', {'n': top.length})),
                   ),
               ],
             )),
           ],
           if (byMethod.isNotEmpty) ...[
-            const SectionTitle('Payment methods'),
+            SectionTitle(tr('Payment methods')),
             _card(Column(
-              children: [
+              children: RowDivider.between([
                 for (final r in byMethod)
-                  _row(me.paymentLabel('${r['payment_method']}'), _sales(r),
+                  _row(tr(me.paymentLabel('${r['payment_method']}')), _sales(r),
                       jnum(r['revenue'])),
-              ],
+              ]),
             )),
           ],
           // With one shop it only repeats the total.
           if (byShop.length > 1) ...[
-            const SectionTitle('Shops'),
+            SectionTitle(tr('Shops')),
             _card(Column(
-              children: [
+              children: RowDivider.between([
                 for (final r in byShop)
                   _row(titleCase('${r['name']}'), '${_sales(r)}${_profit(r)}',
                       jnum(r['revenue'])),
-              ],
+              ]),
             )),
           ],
         ],

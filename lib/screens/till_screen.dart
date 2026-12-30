@@ -400,9 +400,11 @@ class _TillScreenState extends State<TillScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // The line's total, centered below its quantity.
+                  // The line's total, below its quantity. It ends where the
+                  // amounts of [_totals] end, so they read as one column.
                   Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -569,6 +571,51 @@ class _TillScreenState extends State<TillScreen> {
     );
   }
 
+  /// What the cart comes to. A business without VAT only has a total.
+  Widget _totals(ThemeData theme) {
+    final business = appState.me?.business;
+    // Rounded first, so that the lines add up to the total.
+    final total = appState.cartTotal.round();
+    final vat = appState.cartVat.round();
+
+    Widget row(String label, int amount, TextStyle? style) => Padding(
+          // With the 12 of the bar, the same edges as the rows of the cart:
+          // 12 margin, 1 border, 8 list and 4 row.
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+          child: Row(
+            children: [
+              Expanded(child: Text(label, style: style)),
+              const SizedBox(width: 8),
+              // Shrinks with large system text, so the label keeps its room.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(money(amount), style: style?.tabular),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        children: [
+          if (business != null && business.vatRegistered) ...[
+            row(tr('Subtotal before VAT'), total - vat,
+                theme.textTheme.bodyMedium),
+            row('VAT (${qtyText(business.vatRate)}%)', vat,
+                theme.textTheme.bodyMedium),
+          ],
+          row(tr('Total'), total, theme.textTheme.titleMedium),
+        ],
+      ),
+    );
+  }
+
   Widget _bottomActionBar(BuildContext context) {
     final theme = Theme.of(context);
     final hasItems = appState.cart.isNotEmpty;
@@ -591,6 +638,7 @@ class _TillScreenState extends State<TillScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (hasItems && _viewMode == TillViewMode.cart) _totals(theme),
             FilledButton(
               // The main button of the sale is larger than the others.
               style: FilledButton.styleFrom(

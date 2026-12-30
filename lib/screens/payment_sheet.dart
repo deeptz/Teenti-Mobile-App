@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/customer_fields.dart';
 import 'payment_wait_screen.dart';
 import 'receipt_screen.dart';
 
@@ -36,6 +37,10 @@ class PaymentSheet extends StatefulWidget {
 
 class _PaymentSheetState extends State<PaymentSheet> {
   final _mmPhone = TextEditingController();
+  final _custName = TextEditingController();
+  final _custPhone = TextEditingController();
+  final _custTin = TextEditingController();
+  final _note = TextEditingController();
 
   Quote? _quote;
   String? _quoteError;
@@ -66,6 +71,10 @@ class _PaymentSheetState extends State<PaymentSheet> {
   @override
   void dispose() {
     _mmPhone.dispose();
+    _custName.dispose();
+    _custPhone.dispose();
+    _custTin.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -94,9 +103,22 @@ class _PaymentSheetState extends State<PaymentSheet> {
 
   // ------------------------------------------------------------ charging
 
+  Map<String, dynamic> _customer() => {
+        for (final (key, field) in [
+          ('name', _custName),
+          ('phone', _custPhone),
+          ('tin', _custTin),
+        ])
+          if (field.text.trim().isNotEmpty) key: field.text.trim(),
+      };
+
   String? _validate() {
     final q = _quote;
     if (q == null) return 'Wait for the totals to load.';
+    final tin = _custTin.text.trim();
+    if (tin.isNotEmpty && digitsOnly(tin).length != 9) {
+      return tr('The customer TIN must have 9 digits.');
+    }
     if (_method == 'mobile_money' && _prompt) {
       if (digitsOnly(_mmPhone.text).length < 9) {
         return "Enter the customer's phone number.";
@@ -156,7 +178,11 @@ class _PaymentSheetState extends State<PaymentSheet> {
 
   Future<void> _recordSale() async {
     final sale = await api.createSale(
-      appState.cartBody(method: _method),
+      appState.cartBody(
+        method: _method,
+        customer: _customer(),
+        note: _note.text,
+      ),
       _idemKey!,
     );
     appState.clearCart();
@@ -167,7 +193,7 @@ class _PaymentSheetState extends State<PaymentSheet> {
 
   Future<void> _sendPrompt() async {
     final payment = await api.createPayment({
-      'sale': appState.cartBody(),
+      'sale': appState.cartBody(customer: _customer(), note: _note.text),
       'phone': _mmPhone.text.trim(),
       'network': _network,
     }, _idemKey!);
@@ -324,7 +350,49 @@ class _PaymentSheetState extends State<PaymentSheet> {
           const SizedBox(height: 16),
           _mobileMoneySection(context, q, _me.mobileMoney),
         ],
+        const SizedBox(height: 16),
+        _customerSection(theme),
       ],
+    );
+  }
+
+  /// Folded, because most sales don't need it. The website has it too. The
+  /// name and the note are on the receipt.
+  Widget _customerSection(ThemeData theme) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        shape: const Border(), // no lines when it is open
+        maintainState: true, // folding it keeps the customer chosen
+        title: Text(
+          tr('Customer & Note (optional)'),
+          style: theme.textTheme.titleSmall,
+        ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          const SizedBox(height: 8),
+          CustomerFields(
+            phone: _custPhone,
+            name: _custName,
+            tin: _custTin,
+            enabled: !_busy,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            style: theme.textTheme.bodyMedium,
+            controller: _note,
+            enabled: !_busy,
+            textCapitalization: TextCapitalization.sentences,
+            maxLength: 500,
+            decoration: InputDecoration(
+              labelText: tr('Note'),
+              counterText: '', // the limit is far away
+              prefixIcon: const Icon(Icons.notes_rounded),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -571,7 +639,6 @@ class _MethodFieldState extends State<_MethodField> {
 }
 
 /// The mobile money networks as equal tiles, two in a row, each with its logo.
-/// A network without a logo in Assets/networks shows a SIM card instead.
 class _NetworkGrid extends StatelessWidget {
   const _NetworkGrid({
     required this.networks,
@@ -640,22 +707,7 @@ class _NetworkGrid extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.asset(
-                        'Assets/networks/${n.value}.png',
-                        width: 36,
-                        height: 36,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => SizedBox.square(
-                          dimension: 36,
-                          child: Icon(
-                            Icons.sim_card_outlined,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
+                    NetworkLogo(n.value),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(n.label, style: theme.textTheme.labelLarge),

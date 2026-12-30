@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
 import '../widgets/common.dart';
@@ -29,7 +30,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   int? _categoryId;
 
   List<Category> _categories = [];
-  final Map<int, TextEditingController> _opening = {};
+
+  /// What is already on the shelf of [_openingShop]. Only for a new product.
+  final _opening = TextEditingController();
+  int? _openingShop;
   bool _saving = false;
 
   Product? get _p => widget.product;
@@ -51,11 +55,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _vatExempt = p?.vatExempt ?? false;
     _categoryId = p?.category?.id;
 
-    if (!_isEdit) {
-      for (final s in appState.shops) {
-        _opening[s.id] = TextEditingController();
-      }
-    }
+    _openingShop = appState.currentShop?.id;
     _loadCategories();
   }
 
@@ -64,9 +64,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     for (final c in [_name, _sku, _unit, _buying, _selling, _reorder]) {
       c.dispose();
     }
-    for (final c in _opening.values) {
-      c.dispose();
-    }
+    _opening.dispose();
     super.dispose();
   }
 
@@ -88,7 +86,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'New Category',
+              tr('New Category'),
               style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
@@ -96,9 +94,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
               controller: c,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Category name',
-                prefixIcon: Icon(Icons.category_outlined),
+              decoration: InputDecoration(
+                labelText: tr('Category name'),
+                prefixIcon: const Icon(Icons.category_outlined),
               ),
             ),
             const SizedBox(height: 20),
@@ -107,7 +105,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -117,7 +115,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       HapticFeedback.selectionClick();
                       Navigator.pop(ctx, true);
                     },
-                    child: const Text('Add'),
+                    child: Text(tr('Add')),
                   ),
                 ),
               ],
@@ -169,11 +167,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   Map<String, dynamic> _newBody() {
-    final opening = <Map<String, dynamic>>[];
-    _opening.forEach((shopId, c) {
-      final q = _num(c);
-      if (q != null && q > 0) opening.add({'shop_id': shopId, 'qty': q});
-    });
+    final opening = _num(_opening);
     return {
       'name': _name.text.trim(),
       if (_sku.text.trim().isNotEmpty) 'sku': _sku.text.trim(),
@@ -183,7 +177,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       if (_num(_selling) != null) 'selling_price': _num(_selling),
       'vat_exempt': _vatExempt,
       if (_num(_reorder) != null) 'reorder_level': _num(_reorder),
-      if (opening.isNotEmpty) 'opening_stock': opening,
+      if (opening != null && opening > 0 && _openingShop != null)
+        'opening_stock': [
+          {'shop_id': _openingShop, 'qty': opening},
+        ],
     };
   }
 
@@ -210,11 +207,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Required' : null;
+      (v == null || v.trim().isEmpty) ? tr('Required') : null;
+
+  String? _optionalNumber(String? v) {
+    final text = (v ?? '').replaceAll(',', '').trim();
+    if (text.isEmpty) return null;
+    final n = double.tryParse(text);
+    return (n == null || n < 0) ? tr('Enter a quantity.') : null;
+  }
 
   String? _price(String? v) {
     final n = double.tryParse((v ?? '').replaceAll(',', '').trim());
-    return (n == null || n < 0) ? 'Enter a price' : null;
+    return (n == null || n < 0) ? tr('Enter a price') : null;
   }
 
   @override
@@ -226,7 +230,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isEdit ? 'Edit Product' : 'Add Product',
+          _isEdit ? tr('Edit Product') : tr('Add Product'),
         ),
       ),
       body: Form(
@@ -237,9 +241,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             TextFormField(
               style: Theme.of(context).textTheme.bodyMedium,
               controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                prefixIcon: Icon(Icons.inventory_2_outlined),
+              decoration: InputDecoration(
+                labelText: tr('Name'),
+                prefixIcon: const Icon(Icons.inventory_2_outlined),
               ),
               validator: _required,
             ),
@@ -247,9 +251,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             TextFormField(
               style: Theme.of(context).textTheme.bodyMedium,
               controller: _sku,
-              decoration: const InputDecoration(
-                labelText: 'SKU / Barcode (optional)',
-                prefixIcon: Icon(Icons.qr_code_scanner_rounded),
+              decoration: InputDecoration(
+                labelText: tr('SKU / Barcode (optional)'),
+                prefixIcon: const Icon(Icons.qr_code_scanner_rounded),
               ),
             ),
             const SizedBox(height: 12),
@@ -262,13 +266,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     value: _categories.any((c) => c.id == _categoryId)
                         ? _categoryId
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Category',
-                      prefixIcon: Icon(Icons.category_outlined),
+                    decoration: InputDecoration(
+                      labelText: tr('Category'),
+                      prefixIcon: const Icon(Icons.category_outlined),
                     ),
                     items: [
-                      const DropdownMenuItem<int?>(
-                          value: null, child: Text('None')),
+                      DropdownMenuItem<int?>(
+                          value: null, child: Text(tr('None'))),
                       for (final c in _categories)
                         DropdownMenuItem<int?>(
                           value: c.id,
@@ -287,7 +291,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'New category',
+                  tooltip: tr('New category'),
                   icon: const Icon(Icons.add_rounded),
                   onPressed: _newCategory,
                 ),
@@ -297,10 +301,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             TextFormField(
               style: Theme.of(context).textTheme.bodyMedium,
               controller: _unit,
-              decoration: const InputDecoration(
-                labelText: 'Unit',
-                helperText: 'For example pcs, kg, litre',
-                prefixIcon: Icon(Icons.square_foot_rounded),
+              decoration: InputDecoration(
+                labelText: tr('Unit'),
+                helperText: tr('For example pcs, kg, litre'),
+                prefixIcon: const Icon(Icons.square_foot_rounded),
               ),
             ),
             const SizedBox(height: 12),
@@ -309,14 +313,14 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               controller: _selling,
               keyboardType: number,
               decoration: InputDecoration(
-                labelText: 'Selling price (TZS)',
+                labelText: tr('Selling price (TZS)'),
                 prefixText: 'TZS ',
                 prefixIcon: const Icon(Icons.sell_outlined),
                 helperText: !vatRegistered || _vatExempt
                     ? null
                     : appState.me!.business.pricesIncludeVat
-                        ? 'What the customer pays, VAT included'
-                        : 'VAT is added to this price',
+                        ? tr('What the customer pays, VAT included')
+                        : tr('VAT is added to this price'),
               ),
               validator: _price,
             ),
@@ -327,10 +331,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
                 controller: _buying,
                 keyboardType: number,
-                decoration: const InputDecoration(
-                  labelText: 'Buying price (TZS)',
+                decoration: InputDecoration(
+                  labelText: tr('Buying price (TZS)'),
                   prefixText: 'TZS ',
-                  prefixIcon: Icon(Icons.shopping_bag_outlined),
+                  prefixIcon: const Icon(Icons.shopping_bag_outlined),
                 ),
               ),
             ],
@@ -339,10 +343,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               style: Theme.of(context).textTheme.bodyMedium,
               controller: _reorder,
               keyboardType: number,
-              decoration: const InputDecoration(
-                labelText: 'Reorder level',
-                helperText: 'Shows "low stock" at or below this number',
-                prefixIcon: Icon(Icons.warning_amber_rounded),
+              decoration: InputDecoration(
+                labelText: tr('Reorder level'),
+                helperText: tr('Shows "low stock" at or below this number'),
+                prefixIcon: const Icon(Icons.warning_amber_rounded),
               ),
             ),
             if (vatRegistered)
@@ -352,8 +356,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 color: theme.colorScheme.surfaceContainerLow,
                 child: SwitchListTile(
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: const Text('VAT-exempt product'),
-                  subtitle: const Text('No VAT is charged on this item'),
+                  title: Text(tr('VAT-exempt product')),
+                  subtitle: Text(tr('No VAT is charged on this item')),
                   value: _vatExempt,
                   onChanged: (v) {
                     HapticFeedback.selectionClick();
@@ -361,21 +365,45 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   },
                 ),
               ),
-            if (!_isEdit && _opening.isNotEmpty) ...[
-              const SectionTitle('Opening stock'),
-              for (final s in appState.shops)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    style: Theme.of(context).textTheme.bodyMedium,
-                    controller: _opening[s.id],
-                    keyboardType: number,
-                    decoration: InputDecoration(
-                      labelText: titleCase(s.name),
-                      prefixIcon: const Icon(Icons.storefront_rounded),
-                    ),
+            if (!_isEdit && _openingShop != null) ...[
+              SectionTitle(tr('Opening stock')),
+              // Follows the unit typed above.
+              ValueListenableBuilder(
+                valueListenable: _unit,
+                builder: (_, unit, _) => TextFormField(
+                  style: theme.textTheme.bodyMedium,
+                  controller: _opening,
+                  keyboardType: number,
+                  decoration: InputDecoration(
+                    labelText: tr('How many do you have now?'),
+                    helperText: tr('Leave it empty if there are none'),
+                    suffixText: unit.text.trim(),
+                    prefixIcon: const Icon(Icons.numbers_rounded),
                   ),
+                  validator: _optionalNumber,
                 ),
+              ),
+              if (appState.canPickShop) ...[
+                const SizedBox(height: 12),
+                // Unlike a DropdownButton, its list opens below the field.
+                DropdownMenu<int>(
+                  expandedInsets: EdgeInsets.zero,
+                  menuHeight: 240,
+                  requestFocusOnTap: false, // a list, not a search box
+                  textStyle: theme.textTheme.bodyMedium,
+                  label: Text(tr('Shop')),
+                  leadingIcon: const Icon(Icons.storefront_rounded),
+                  initialSelection: _openingShop,
+                  onSelected: (v) {
+                    HapticFeedback.selectionClick();
+                    _openingShop = v ?? _openingShop;
+                  },
+                  dropdownMenuEntries: [
+                    for (final s in appState.shops)
+                      DropdownMenuEntry(value: s.id, label: titleCase(s.name)),
+                  ],
+                ),
+              ],
             ],
           ],
         ),
@@ -404,7 +432,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Save Product'),
+                : Text(tr('Save Product')),
           ),
         ),
       ),

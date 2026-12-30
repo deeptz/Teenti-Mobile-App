@@ -1,18 +1,22 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:teenti_app/core/format.dart';
 import 'package:teenti_app/core/i18n.dart';
+import 'package:teenti_app/core/reorder_text.dart';
 import 'package:teenti_app/main.dart';
 import 'package:teenti_app/models/models.dart';
 import 'package:teenti_app/screens/payment_sheet.dart';
 import 'package:teenti_app/screens/package_screen.dart';
 import 'package:teenti_app/screens/payment_wait_screen.dart';
+import 'package:teenti_app/screens/receipt_screen.dart';
 import 'package:teenti_app/services/app_state.dart';
+import 'package:teenti_app/widgets/customer_fields.dart';
 import 'package:teenti_app/widgets/package_widgets.dart';
 import 'package:teenti_app/widgets/shop_picker.dart';
 
@@ -53,7 +57,7 @@ Map<String, dynamic> meJson() => {
         'shop_id': staffShop,
       },
       'permissions': permissions,
-      'business': {'name': 'Test Shop'},
+      'business': {'name': 'Test Shop', ...vat},
       'package': package,
       'shops': shops,
       'payment_methods': [
@@ -79,6 +83,12 @@ int? staffShop;
 List<String?> askedShops = [];
 List<Map<String, dynamic>>? salesRows;
 bool moreFails = false;
+final customerQueries = <String>[];
+Map<String, dynamic>? newSale;
+final collectionQueries = <Map<String, String>>[];
+Map<String, dynamic> vat = {}; // the VAT settings of the business
+Map<String, dynamic>? newProduct;
+List<Map<String, dynamic>> catalogue = [productJson];
 
 Future<http.Response> server(http.Request r) async {
   http.Response ok(Object? data) =>
@@ -88,6 +98,9 @@ Future<http.Response> server(http.Request r) async {
   if (path == '/auth/login') return ok({'token': 'tmob_x', ...meJson()});
   if (path == '/auth/logout') return ok({'signed_out': true});
   if (path == '/sales') saleKeys.add(r.headers['Idempotency-Key'] ?? '');
+  if (path == '/sales' && r.method == 'POST') {
+    newSale = jsonDecode(r.body) as Map<String, dynamic>;
+  }
   if (path == '/payments/pay_1') paymentPolls++;
   if (!paid) {
     return http.Response(
@@ -114,9 +127,15 @@ Future<http.Response> server(http.Request r) async {
     }
     return ok({});
   }
+  if (path == '/categories') return ok([]);
+  if (path == '/products' && r.method == 'POST') {
+    newProduct = jsonDecode(r.body) as Map<String, dynamic>;
+    return ok({...productJson, 'id': 9});
+  }
+  if (path == '/products/2') return ok(productJson);
   if (path == '/products') {
     productQueries.add(r.url.queryParameters);
-    return ok([productJson]);
+    return ok(catalogue);
   }
   if (path == '/reports/summary' || (path == '/sales' && r.method == 'GET')) {
     askedShops.add(r.url.queryParameters['shop_id']);
@@ -134,6 +153,62 @@ Future<http.Response> server(http.Request r) async {
           }),
           200);
     }
+  }
+  if (path == '/customers') {
+    customerQueries.add(r.url.queryParameters['q'] ?? '');
+    return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'name': 'Asha Juma',
+              'phone': '255755123456',
+              'tin': '123456789',
+              'purchases': 12,
+              'last_purchase_at': '2026-12-28T10:00:00Z',
+            },
+          ],
+          'total': 1,
+        }),
+        200);
+  }
+  if (path == '/collections/balance') {
+    return ok({
+      'balance': 1120500,
+      'collected': 1132500,
+      'fees': 12000,
+      'today': {'net': 1120500, 'count': 1},
+      'month': {'net': 1120500, 'count': 1},
+    });
+  }
+  if (path == '/collections') {
+    collectionQueries.add(r.url.queryParameters);
+    final at = DateTime.now().toUtc().toIso8601String();
+    return http.Response(
+        jsonEncode({
+          'data': [
+            {
+              'status': 'succeeded',
+              'amount': 1132500,
+              'fee': 12000,
+              'business_receives': 1120500,
+              'network': 'mpesa',
+              'phone': '0755123456',
+              'receipt_no': 'R-000123',
+              'network_receipt': 'QX12345',
+              'created_at': at,
+            },
+            {
+              'status': 'failed',
+              'amount': 3200,
+              'network': 'other',
+              'phone': '0712000111',
+              'failure_reason': 'Not enough money.',
+              'created_at': at,
+            },
+          ],
+          'totals': {'count': 2, 'net': 1120500},
+        }),
+        200);
   }
   if (path == '/reports/summary' && summary != null) return ok(summary);
   if (path == '/sales/quote') {
@@ -174,6 +249,12 @@ void main() {
     askedShops = [];
     salesRows = null;
     moreFails = false;
+    customerQueries.clear();
+    newSale = null;
+    collectionQueries.clear();
+    vat = {};
+    newProduct = null;
+    catalogue = [productJson];
     shops = [
       {'id': 1, 'name': 'Main Shop'}
     ];
@@ -710,6 +791,163 @@ void main() {
     await finish(t);
   });
 
+  testWidgets('dashboard, sales and stock follow a change to Swahili',
+      (t) async {
+    addTearDown(() => appState.setLanguage('en'));
+    permissions = ['sell', 'reports.view', 'sales.view', 'products.edit'];
+    summary = {
+      'totals': {'sales': 12, 'revenue': 90000},
+      'stock_alerts': {'low_stock': 2, 'out_of_stock': 0},
+    };
+    salesRows = [];
+    await start(t);
+    Future<void> tab(IconData icon) async {
+      await t.tap(find.descendant(
+          of: find.byType(NavigationBar), matching: find.byIcon(icon)));
+      await t.pumpAndSettle();
+    }
+
+    await tab(Icons.insights_rounded);
+    expect(find.text('Revenue today'), findsOneWidget);
+    appState.setLanguage('sw'); // with the dashboard open
+    await t.pumpAndSettle();
+    expect(find.text('Mapato ya leo'), findsOneWidget);
+    expect(find.text('Mauzo 12'), findsOneWidget);
+    expect(find.text('2 zinakaribia kuisha'), findsOneWidget);
+    await tab(Icons.receipt_long_rounded);
+    expect(find.text('Hakuna mauzo yaliyopatikana.'), findsOneWidget);
+    await tab(Icons.inventory_2_rounded);
+    expect(find.text('Zote (1)'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('stock: counts, instant filters and restock from the list',
+      (t) async {
+    permissions = ['sell', 'products.edit', 'stock.edit'];
+    catalogue = [
+      productJson,
+      {
+        ...productJson,
+        'id': 3,
+        'name': 'Unga',
+        'stock': 2,
+        'reorder_level': 5,
+        'stock_status': 'low_stock',
+      },
+      {
+        ...productJson,
+        'id': 4,
+        'name': 'Chumvi',
+        'stock': 0,
+        'stock_status': 'out_of_stock',
+      },
+    ];
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.inventory_2_rounded)));
+    await t.pumpAndSettle();
+    expect(find.text('All (3)'), findsOneWidget);
+    expect(find.widgetWithText(Card, 'Unga'), findsOneWidget); // its own box
+    final asked = productQueries.length;
+    await t.tap(find.text('Low (1)'));
+    await t.pumpAndSettle();
+    expect(find.text('Unga'), findsOneWidget);
+    expect(find.text('TZS 3,200 · Reorder at 5'), findsOneWidget);
+    expect(find.text('Send this list on WhatsApp'), findsOneWidget);
+    final products = [for (final p in catalogue.skip(1)) Product.fromJson(p)];
+    expect(
+      buildReorderList(products, shopName: 'main shop'),
+      'To order - Main Shop\n\n'
+      '• Unga: 2 pcs left, reorder at 5\n'
+      '• Chumvi: finished',
+    );
+    expect(buildReorderList(products, limit: 1), endsWith('and 1 more'));
+    expect(find.text('Chumvi'), findsNothing);
+    await t.tap(find.text('Out (1)'));
+    await t.pumpAndSettle();
+    expect(find.text('Chumvi'), findsOneWidget);
+    await t.tap(find.text('All (3)'));
+    await t.pumpAndSettle();
+    expect(find.text('Send this list on WhatsApp'), findsNothing);
+    await t.enterText(find.byType(TextField), 'suk');
+    await t.pumpAndSettle();
+    expect(find.text('Sukari 1kg'), findsOneWidget);
+    expect(find.text('Unga'), findsNothing);
+    expect(productQueries.length, asked); // the server wasn't asked again
+
+    await t.tap(find.byTooltip('Restock, count or transfer'));
+    await t.pumpAndSettle();
+    expect(find.text('Stock: Sukari 1kg'), findsOneWidget);
+    await finish(t);
+  });
+
+  testWidgets('new product: one opening stock, for the shop chosen', (t) async {
+    t.view.physicalSize = const Size(1080, 4500);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    permissions = ['sell', 'products.edit'];
+    shops = [
+      {'id': 1, 'name': 'Main Shop'},
+      {'id': 2, 'name': 'kariakoo'},
+    ];
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.inventory_2_rounded)));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add product'));
+    await t.pumpAndSettle();
+    Finder field(String label) => find.widgetWithText(TextFormField, label);
+    await t.enterText(field('Name'), 'Chai');
+    await t.enterText(field('Selling price (TZS)'), '1500');
+    await t.enterText(field('How many do you have now?'), '20');
+    await t.tap(find.byType(DropdownMenu<int>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Kariakoo').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save Product'));
+    await t.pumpAndSettle();
+    expect(newProduct?['opening_stock'], [
+      {'shop_id': 2, 'qty': 20},
+    ]);
+    await finish(t);
+  });
+
+  testWidgets('receipt: Share gives the PDF to the share menu of the phone',
+      (t) async {
+    const channel = MethodChannel('net.nfet.printing');
+    MethodCall? shared;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      if (call.method == 'sharePdf') shared = call;
+      return 1;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await t.pumpWidget(MaterialApp(
+      home: ReceiptScreen(
+        sale: Sale.fromJson({
+          'id': 9,
+          'receipt_no': 'R-000023',
+          'total': 1000,
+          'business': {'name': 'Duka'},
+        }),
+      ),
+    ));
+    expect(find.text('WhatsApp'), findsNothing);
+    await t.runAsync(() async {
+      await t.tap(find.text('Share'));
+      for (var i = 0; i < 50 && shared == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    });
+    await t.pumpAndSettle();
+    final args = shared!.arguments as Map;
+    expect(args['name'], 'Teenti_Receipt_R-000023.pdf');
+    expect(String.fromCharCodes((args['doc'] as List<int>).take(5)), '%PDF-');
+  });
+
   testWidgets('shop staff only ask for their own shop', (t) async {
     role = 'staff';
     staffShop = 2;
@@ -774,7 +1012,8 @@ void main() {
 
     await t.tap(find.text('Cart (1)'));
     await t.pumpAndSettle();
-    expect(find.text('TZS 6,400'), findsOneWidget);
+    expect(find.text('TZS 6,400'), findsNWidgets(2)); // the line, the total
+    expect(find.text('Subtotal before VAT'), findsNothing); // no VAT
     expect(find.text('TZS 3,200 · pcs'), findsOneWidget);
     await t.tap(find.byIcon(Icons.remove_circle_outline_rounded));
     await t.pumpAndSettle();
@@ -796,6 +1035,173 @@ void main() {
     expect(find.text('Undo'), findsNothing);
     appState.clearCart();
     await finish(t);
+  });
+
+  testWidgets('cart: subtotal, VAT and total', (t) async {
+    vat = {
+      'vat_registered': true,
+      'vat_rate': 18,
+      'prices_include_vat': true,
+    };
+    catalogue = [
+      {...productJson, 'selling_price': 11800},
+      {...productJson, 'id': 3, 'name': 'Dawa', 'selling_price': 500,
+        'vat_exempt': true},
+    ];
+    await start(t);
+    await t.tap(find.text('Sukari 1kg'));
+    await t.tap(find.text('Dawa'));
+    await t.pumpAndSettle();
+    expect(find.text('Subtotal before VAT'), findsNothing); // only in the cart
+    await t.tap(find.text('Cart (2)'));
+    await t.pumpAndSettle();
+    expect(find.text('TZS 10,500'), findsOneWidget); // 10,000 + 500 exempt
+    expect(find.text('VAT (18%)'), findsOneWidget);
+    expect(find.text('TZS 1,800'), findsOneWidget);
+    expect(find.text('TZS 12,300'), findsOneWidget);
+    // In line with the items above.
+    expect(t.getTopRight(find.text('TZS 12,300')).dx,
+        moreOrLessEquals(t.getTopRight(find.text('TZS 11,800')).dx));
+    expect(t.getTopLeft(find.text('Total')).dx,
+        moreOrLessEquals(t.getTopLeft(find.text('Dawa')).dx));
+
+    // While the server still adds VAT on top, the cart says so too.
+    vat['prices_include_vat'] = false;
+    appState.me = Me.fromJson(meJson());
+    appState.setQty(appState.cart.first, 1);
+    await t.pumpAndSettle();
+    expect(find.text('TZS 12,300'), findsOneWidget); // before VAT
+    expect(find.text('TZS 2,124'), findsOneWidget);
+    expect(find.text('TZS 14,424'), findsOneWidget);
+    appState.clearCart();
+    await finish(t);
+  });
+
+  testWidgets('collections: balance, by day, filters, details', (t) async {
+    await start(t);
+    await t.tap(find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.account_balance_wallet_rounded)));
+    await t.pumpAndSettle();
+    expect(find.text('Balance'), findsOneWidget);
+    expect(find.text('0755123456'), findsOneWidget);
+    // The payment and its day: the failed one doesn't count.
+    expect(find.text('TZS 1,132,500'), findsNWidgets(2));
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('Received'), findsNothing); // the normal case
+    expect(find.textContaining('you receive'), findsNothing); // no filter
+
+    await t.tap(find.byTooltip('Filter'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('From the till'));
+    await t.pumpAndSettle();
+    expect(collectionQueries.last['source'], 'till');
+    expect(find.text('2 payments · you receive TZS 1,120,500'), findsOneWidget);
+
+    // Only the rows near the screen are built.
+    await t.scrollUntilVisible(find.text('0712000111'), 100,
+        scrollable: find
+            .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable))
+            .first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('0712000111'));
+    await t.pumpAndSettle();
+    expect(find.text('Not enough money.'), findsOneWidget);
+    expect(find.text('You receive'), findsNothing); // it failed
+    await t.tapAt(const Offset(20, 20)); // closes the details
+    await t.pumpAndSettle();
+    await finish(t);
+  });
+
+  testWidgets('payment: customer and note go with the sale', (t) async {
+    await start(t);
+    await t.tap(find.text('Sukari 1kg'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Complete sale'));
+    await t.pumpAndSettle();
+    expect(find.text('Note'), findsNothing); // folded
+    await t.ensureVisible(find.text('Customer & Note (optional)'));
+    await t.tap(find.text('Customer & Note (optional)'));
+    await t.pumpAndSettle();
+    Future<void> type(String label, String text) async {
+      final field = find.widgetWithText(TextField, label);
+      await t.ensureVisible(field);
+      await t.enterText(field, text);
+      await t.pumpAndSettle();
+    }
+
+    await type('Customer name', 'Asha');
+    await type('Customer TIN (9 digits)', '123');
+    await type('Note', 'Deliver tomorrow');
+    await t.tap(find.text('Confirm payment'));
+    await t.pumpAndSettle();
+    expect(find.text('The customer TIN must have 9 digits.'), findsOneWidget);
+    expect(newSale, isNull);
+
+    await type('Customer TIN (9 digits)', '123-456-789');
+    await t.tap(find.text('Confirm payment'));
+    await t.pumpAndSettle();
+    expect(newSale?['customer'], {'name': 'Asha', 'tin': '123-456-789'});
+    expect(newSale?['note'], 'Deliver tomorrow');
+    Navigator.of(t.element(find.byType(PaymentSheet))).pop();
+    await t.pumpAndSettle();
+    appState.clearCart();
+    await finish(t);
+  });
+
+  testWidgets('payment: suggests customers who bought before', (t) async {
+    final phone = TextEditingController();
+    final name = TextEditingController();
+    final tin = TextEditingController();
+    Future<void> show() => t.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CustomerFields(
+                  phone: phone, name: name, tin: tin, enabled: true),
+            ),
+          ),
+        ));
+    Future<void> type(String label, String text) async {
+      await t.enterText(find.widgetWithText(TextField, label), text);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+    }
+
+    // Cashiers without customers.view: plain fields.
+    appState.me = Me.fromJson(meJson());
+    await show();
+    await type('Customer name', 'Asha');
+    expect(customerQueries, isEmpty);
+
+    permissions = [...permissions, 'customers.view'];
+    appState.me = Me.fromJson(meJson());
+    await type('Customer name', 'As');
+    expect(customerQueries, isEmpty); // too short
+    await type('Customer name', 'Ash');
+    expect(customerQueries, ['Ash']);
+    await t.tap(find.text('Asha Juma'));
+    await t.pumpAndSettle();
+    expect(phone.text, '255755123456');
+    expect(tin.text, '123456789');
+    expect(
+        find.text('Returning customer · 12 purchases · last 28/12/2026'),
+        findsOneWidget);
+
+    // Another number is another customer: not Asha's name and TIN.
+    await type('Customer phone', '0712');
+    expect(name.text, isEmpty);
+    expect(tin.text, isEmpty);
+
+    // The whole number, however it is written, needs no choosing.
+    await type('Customer phone', '0755 123 456');
+    expect(customerQueries.last, '755123456');
+    expect(name.text, 'Asha Juma');
+    expect(phone.text, '0755 123 456');
+
+    await t.pumpWidget(const SizedBox());
+    appState.me = null;
   });
 
   testWidgets('theme and language change with one tap', (t) async {

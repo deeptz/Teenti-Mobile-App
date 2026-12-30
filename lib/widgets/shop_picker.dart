@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../models/models.dart';
 
 /// Filters a page by shop; null is all shops. The list opens below the field,
@@ -23,7 +24,7 @@ class ShopPicker extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final options = <(int?, String)>[
-      (null, 'All shops'),
+      (null, tr('All shops')),
       for (final s in shops) (s.id, titleCase(s.name)),
     ];
     final current = options.firstWhere((o) => o.$1 == selected,

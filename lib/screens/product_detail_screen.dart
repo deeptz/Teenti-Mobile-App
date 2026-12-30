@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
@@ -73,14 +74,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              archive ? 'Archive ${_p?.name}?' : 'Restore ${_p?.name}?',
+              '${tr(archive ? 'Archive' : 'Restore')} ${_p?.name}?',
               style: Theme.of(ctx).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             Text(
               archive
-                  ? 'This product will be hidden from the till catalog.'
-                  : 'This product will show on the till again.',
+                  ? tr('This product will be hidden from the till catalog.')
+                  : tr('This product will show on the till again.'),
             ),
             const SizedBox(height: 20),
             Row(
@@ -88,7 +89,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -100,7 +101,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           : Theme.of(ctx).colorScheme.primary,
                     ),
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(archive ? 'Archive' : 'Restore'),
+                    child: Text(tr(archive ? 'Archive' : 'Restore')),
                   ),
                 ),
               ],
@@ -117,7 +118,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           await api.updateProduct(widget.productId, {'archived': archive});
       if (mounted) {
         setState(() => _p = p);
-        toast(context, archive ? 'Product archived.' : 'Product restored.');
+        toast(context, archive ? tr('Product archived.') : tr('Product restored.'));
       }
     } catch (e) {
       if (mounted) toast(context, errorText(e));
@@ -127,12 +128,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   String _moveLabel(String type) => switch (type) {
-        'restock' => 'Restock',
-        'sale' => 'Sale',
-        'void' => 'Sale voided',
-        'adjust' => 'Stock count',
-        'transfer_in' => 'Transfer in',
-        'transfer_out' => 'Transfer out',
+        'restock' => tr('move.restock'),
+        'sale' => tr('move.sale'),
+        'void' => tr('move.void'),
+        'adjust' => tr('move.adjust'),
+        'transfer_in' => tr('move.transfer_in'),
+        'transfer_out' => tr('move.transfer_out'),
         _ => type,
       };
 
@@ -142,7 +143,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          p?.name ?? 'Product Detail',
+          p?.name ?? tr('Product Detail'),
         ),
       ),
       body: _loading && p == null
@@ -211,7 +212,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Selling: ${money(p.sellingPrice)}',
+                        '${tr('Selling price')}: ${money(p.sellingPrice)}',
                         style: theme.textTheme.titleSmall?.tabular.copyWith(
                           color: theme.colorScheme.primary,
                         ),
@@ -219,7 +220,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ],
                   ),
                 ),
-                if (p.archived) const Pill('Archived'),
+                if (p.archived) Pill(tr('Archived')),
               ],
             ),
           ),
@@ -232,26 +233,26 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                kv('SKU / Barcode', (p.sku ?? '').isEmpty ? '-' : p.sku!),
+                kv(tr('SKU / Barcode'), (p.sku ?? '').isEmpty ? '-' : p.sku!),
                 const Divider(height: 12),
-                kv('Category', p.category?.name ?? '-'),
+                kv(tr('Category'), p.category?.name ?? '-'),
                 const Divider(height: 12),
-                kv('Unit', p.unit),
+                kv(tr('Unit'), p.unit),
                 const Divider(height: 12),
-                kv('Selling price', money(p.sellingPrice), isBold: true),
+                kv(tr('Selling price'), money(p.sellingPrice), isBold: true),
                 if (appState.can('costs.view') && p.buyingPrice != null) ...[
                   const Divider(height: 12),
-                  kv('Buying price', money(p.buyingPrice!)),
+                  kv(tr('Buying price'), money(p.buyingPrice!)),
                 ],
                 if (vat) ...[
                   const Divider(height: 12),
-                  kv('VAT status', p.vatExempt ? 'Exempt' : 'Standard'),
+                  kv(tr('VAT status'), p.vatExempt ? tr('Exempt') : tr('Standard')),
                 ],
                 const Divider(height: 12),
-                kv('Reorder level', qtyText(p.reorderLevel)),
+                kv(tr('Reorder level'), qtyText(p.reorderLevel)),
                 const Divider(height: 12),
                 kv(
-                  'Stock (this shop / all)',
+                  tr('Stock (this shop / all)'),
                   '${qtyText(p.stock)} ${p.unit}',
                   isBold: true,
                   color: p.outOfStock
@@ -261,16 +262,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           : null,
                 ),
                 const Divider(height: 12),
-                kv('Status', switch (p.stockStatus) {
-                  'out_of_stock' => 'Out of stock',
-                  'low_stock' => 'Low stock',
-                  _ => 'In stock',
+                kv(tr('Status'), switch (p.stockStatus) {
+                  'out_of_stock' => tr('Out of stock'),
+                  'low_stock' => tr('Low stock'),
+                  _ => tr('In stock'),
                 }),
               ],
             ),
           ),
         ),
-        const SectionTitle('Stock by shop'),
+        SectionTitle(tr('Stock by shop')),
         Card(
           elevation: 0,
           color: theme.colorScheme.surfaceContainerLow,
@@ -291,7 +292,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
         ),
         if (p.recentMoves != null && p.recentMoves!.isNotEmpty) ...[
-          const SectionTitle('Recent stock moves'),
+          SectionTitle(tr('Recent stock moves')),
           Card(
             elevation: 0,
             color: theme.colorScheme.surfaceContainerLow,
@@ -323,14 +324,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           FilledButton.icon(
             onPressed: _busy ? null : _changeStock,
             icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('Restock, count or transfer'),
+            label: Text(tr('Restock, count or transfer')),
           ),
         if (canEdit) ...[
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _busy ? null : _edit,
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit product'),
+            label: Text(tr('Edit product')),
           ),
           const SizedBox(height: 8),
           TextButton(
@@ -341,8 +342,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   : theme.colorScheme.error,
             ),
             child: Text(p.archived
-                ? 'Restore (show on the till again)'
-                : 'Archive (hide from the till)'),
+                ? tr('Restore (show on the till again)')
+                : tr('Archive (hide from the till)')),
           ),
         ],
       ],

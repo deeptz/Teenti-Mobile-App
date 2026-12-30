@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
+import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../services/app_state.dart';
 
 /// Shows the server's message as it is (the API writes them for people).
 String errorText(Object e) =>
-    e is ApiException ? e.message : 'Something went wrong. Please try again.';
+    e is ApiException ? e.message : tr('Something went wrong. Please try again.');
 
 void toast(BuildContext context, String message, {SnackBarAction? action}) {
   // The package screen already shows this message in full.
@@ -180,7 +182,7 @@ class ErrorView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Something went wrong',
+              tr('Something went wrong'),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -199,7 +201,7 @@ class ErrorView extends StatelessWidget {
                   onRetry!();
                 },
                 icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Try again'),
+                label: Text(tr('Try again')),
               ),
             ],
           ],
@@ -268,71 +270,6 @@ class Pill extends StatelessWidget {
   }
 }
 
-/// Two columns of [StatTile]s. The height follows the text size, so the values
-/// fit on narrow phones and with large system text.
-class StatGrid extends StatelessWidget {
-  const StatGrid({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => GridView(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisExtent: 40 + MediaQuery.textScalerOf(context).scale(46),
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-        ),
-        children: children,
-      );
-}
-
-/// A label with a big value, used on dashboards.
-class StatTile extends StatelessWidget {
-  const StatTile(this.label, this.value, {super.key, this.color});
-
-  final String label;
-  final String value;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Card(
-      elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: t.titleLarge?.tabular.copyWith(color: color),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The one main number of a screen. Use it once per screen.
 class HeroStat extends StatelessWidget {
   const HeroStat(this.label, this.value, {super.key, this.caption});
@@ -364,6 +301,90 @@ class HeroStat extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The thin line between the rows of a list that shares one box. It starts
+/// where the text starts, so it doesn't touch the sides.
+class RowDivider extends StatelessWidget {
+  const RowDivider({super.key});
+
+  @override
+  Widget build(BuildContext context) => Divider(
+        height: 1,
+        thickness: 1,
+        indent: 16,
+        endIndent: 16,
+        color:
+            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
+      );
+
+  /// [rows] with a line between them, not above the first or below the last.
+  static List<Widget> between(Iterable<Widget> rows) => [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const RowDivider(),
+          row,
+        ],
+      ];
+}
+
+/// The day in Tanzania, not in UTC: a sale at 1 am belongs to the new day.
+String dayLabel(DateTime date) {
+  final now = tzNow();
+  final d = toTz(date);
+  final diff = DateTime.utc(now.year, now.month, now.day)
+      .difference(DateTime.utc(d.year, d.month, d.day))
+      .inDays;
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Yesterday');
+  return fmtDateWords(date, lang: appState.language);
+}
+
+/// A day above its sales or payments, with what they come to.
+class DayHeader extends StatelessWidget {
+  const DayHeader(this.day, {super.key, this.total});
+
+  final String day;
+  final double? total;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(day, style: text.titleMedium)),
+          if (total != null)
+            Text(money(total!), style: text.titleSmall?.tabular),
+        ],
+      ),
+    );
+  }
+}
+
+/// The logo of a mobile money network ("mpesa"). A network without one in
+/// Assets/networks shows a SIM card instead.
+class NetworkLogo extends StatelessWidget {
+  const NetworkLogo(this.network, {super.key});
+  final String network;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.asset(
+          'Assets/networks/$network.png',
+          width: 36,
+          height: 36,
+          excludeFromSemantics: true,
+          errorBuilder: (_, _, _) => SizedBox.square(
+            dimension: 36,
+            child: Icon(
+              Icons.sim_card_outlined,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
 }
 
 class SectionTitle extends StatelessWidget {
@@ -438,7 +459,7 @@ class ChipRow<T> extends StatelessWidget {
   }
 }
 
-/// Container that styles content like a paper receipt with torn edges.
+/// The card of the receipt on teenti.com: white, with a thin line around it.
 class PaperReceiptContainer extends StatelessWidget {
   const PaperReceiptContainer({super.key, required this.child});
   final Widget child;
@@ -446,64 +467,51 @@ class PaperReceiptContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? const Color(0xFF242424) : const Color(0xFFFFFDF9);
-    final borderColor = isDark ? Colors.grey.shade800 : const Color(0xFFE5DFD3);
-
     return Container(
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: isDark ? const Color(0xFF242424) : Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: borderColor, width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: CustomPaint(
-          foregroundPainter: _TornEdgePainter(color: borderColor),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-            child: child,
-          ),
+        border: Border.all(
+          color: isDark ? Colors.grey.shade800 : const Color(0xFFE8E3DE),
         ),
       ),
+      child: child,
     );
   }
 }
 
-class _TornEdgePainter extends CustomPainter {
-  const _TornEdgePainter({required this.color});
+/// The dashed line between the parts of a receipt.
+class DashedLine extends StatelessWidget {
+  const DashedLine({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: CustomPaint(
+          size: const Size(double.infinity, 1),
+          painter: _DashPainter(
+            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+          ),
+        ),
+      );
+}
+
+class _DashPainter extends CustomPainter {
+  const _DashPainter(this.color);
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path()..moveTo(0, size.height);
-    const toothWidth = 10.0;
-    const toothHeight = 4.0;
-    final count = (size.width / toothWidth).ceil();
-
-    for (var i = 0; i < count; i++) {
-      final x = i * toothWidth;
-      path.lineTo(x + toothWidth / 2, size.height - toothHeight);
-      path.lineTo(x + toothWidth, size.height);
+    final paint = Paint()..color = color;
+    for (var x = 0.0; x < size.width; x += 5) {
+      canvas.drawLine(Offset(x, 0.5),
+          Offset((x + 3).clamp(0, size.width).toDouble(), 0.5), paint);
     }
-
-    canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant _TornEdgePainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(_DashPainter old) => old.color != color;
 }
 
 /// The official Teenti logo: an arrow rising out of a tent. Drawn as a vector.

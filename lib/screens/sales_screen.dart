@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
 import '../services/app_state.dart';
@@ -139,18 +140,6 @@ class _SalesScreenState extends State<SalesScreen> {
     }
   }
 
-  /// The day in Tanzania, not in UTC: a sale at 1 am belongs to the new day.
-  String _dayOf(DateTime date) {
-    final now = tzNow();
-    final d = toTz(date);
-    final diff = DateTime.utc(now.year, now.month, now.day)
-        .difference(DateTime.utc(d.year, d.month, d.day))
-        .inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return fmtDateWords(date);
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = appState.me!;
@@ -167,13 +156,13 @@ class _SalesScreenState extends State<SalesScreen> {
             onChanged: _searchChanged,
             onSubmitted: (_) => _load(),
             decoration: InputDecoration(
-              hintText: 'Receipt no, customer, phone or TIN',
+              hintText: tr('Receipt no, customer, phone or TIN'),
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
               suffixIcon: _search.text.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Clear',
+                      tooltip: tr('Clear'),
                       icon: const Icon(Icons.clear_rounded),
                       onPressed: () {
                         _search.clear();
@@ -189,11 +178,11 @@ class _SalesScreenState extends State<SalesScreen> {
             children: [
               Expanded(
                 child: ChipRow<int>(
-                  options: const [
-                    (1, 'Today'),
-                    (7, '7 days'),
-                    (30, '30 days'),
-                    (0, 'All'),
+                  options: [
+                    (1, tr('Today')),
+                    (7, tr('7 days')),
+                    (30, tr('30 days')),
+                    (0, tr('All')),
                   ],
                   selected: _days,
                   onSelected: (v) {
@@ -233,7 +222,7 @@ class _SalesScreenState extends State<SalesScreen> {
   /// Rarely changed, so an icon instead of a row of buttons. It is colored
   /// while some sales are left out.
   Widget _statusFilter(ThemeData theme) => PopupMenuButton<String>(
-        tooltip: 'Status',
+        tooltip: tr('Status'),
         position: PopupMenuPosition.under,
         initialValue: _status,
         icon: Icon(
@@ -246,10 +235,10 @@ class _SalesScreenState extends State<SalesScreen> {
           _load();
         },
         itemBuilder: (_) => [
-          for (final (value, label) in const [
-            ('', 'All sales'),
-            ('completed', 'Completed only'),
-            ('voided', 'Voided only'),
+          for (final (value, label) in [
+            ('', tr('All sales')),
+            ('completed', tr('Completed only')),
+            ('voided', tr('Voided only')),
           ])
             PopupMenuItem(
               value: value,
@@ -262,8 +251,8 @@ class _SalesScreenState extends State<SalesScreen> {
     if (_error != null) return ErrorView(message: _error!, onRetry: _load);
     if (!_loadedOnce) return const Spinner();
     if (_items.isEmpty) {
-      return const EmptyView(
-        'No sales found for this filter.',
+      return EmptyView(
+        tr('No sales found for this filter.'),
         icon: Icons.receipt_long_rounded,
       );
     }
@@ -271,11 +260,8 @@ class _SalesScreenState extends State<SalesScreen> {
     final theme = Theme.of(context);
     final days = <String, List<SaleSummary>>{};
     for (final s in _items) {
-      days.putIfAbsent(_dayOf(s.createdAt), () => []).add(s);
+      days.putIfAbsent(dayLabel(s.createdAt), () => []).add(s);
     }
-
-    final shape = theme.cardTheme.shape ??
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
 
     // Slivers, so only the sales near the screen are built.
     return RefreshIndicator(
@@ -287,12 +273,11 @@ class _SalesScreenState extends State<SalesScreen> {
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverToBoxAdapter(
-                child: _dayHeader(
-                  theme,
+                child: DayHeader(
                   day,
                   // No total for only voided sales, nor for the last day while
                   // it may go on in the sales that aren't loaded yet.
-                  _status == 'voided' ||
+                  total: _status == 'voided' ||
                           _next != null && day == days.keys.last
                       ? null
                       : sales
@@ -305,11 +290,15 @@ class _SalesScreenState extends State<SalesScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: DecoratedSliver(
                 decoration: ShapeDecoration(
-                  color: theme.colorScheme.surfaceContainerLow,
-                  shape: shape,
+                  color: theme.cardTheme.color ??
+                      theme.colorScheme.surfaceContainerLow,
+                  shape: theme.cardTheme.shape ??
+                      RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                 ),
-                sliver: SliverList.builder(
+                sliver: SliverList.separated(
                   itemCount: sales.length,
+                  separatorBuilder: (_, _) => const RowDivider(),
                   // Its own Material: the tap effect shows above the color.
                   itemBuilder: (_, i) => Material(
                     type: MaterialType.transparency,
@@ -330,7 +319,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 child: _moreFailed
                     ? OutlinedButton(
                         onPressed: () => _load(more: true),
-                        child: const Text('Try again'),
+                        child: Text(tr('Try again')),
                       )
                     : const Center(child: CircularProgressIndicator()),
               );
@@ -342,23 +331,11 @@ class _SalesScreenState extends State<SalesScreen> {
     );
   }
 
-  /// The day, with what was sold on it. Voided sales don't count.
-  Widget _dayHeader(ThemeData theme, String day, double? total) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Row(
-          children: [
-            Expanded(child: Text(day, style: theme.textTheme.titleMedium)),
-            if (total != null)
-              Text(money(total), style: theme.textTheme.titleSmall?.tabular),
-          ],
-        ),
-      );
-
   Widget _row(ThemeData theme, SaleSummary s) {
     final me = appState.me!;
     final details = [
       fmtDateTime(s.createdAt).substring(11), // the day is in the header
-      me.paymentLabel(s.paymentMethod),
+      tr(me.paymentLabel(s.paymentMethod)),
       if ((s.customerName ?? '').isNotEmpty) s.customerName!,
       // Only while more than one shop is shown.
       if ((s.shopName ?? '').isNotEmpty &&
@@ -375,7 +352,7 @@ class _SalesScreenState extends State<SalesScreen> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(s.receiptNo),
-          if (s.isVoided) Pill('Voided', color: theme.colorScheme.error),
+          if (s.isVoided) Pill(tr('Voided'), color: theme.colorScheme.error),
         ],
       ),
       subtitle: Text(details),
